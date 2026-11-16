@@ -90,11 +90,15 @@ PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car scraper</title>
+<!--userhead-->
 <style>
 :root{color-scheme:light;--bg:#f6f6f4;--panel:#fff;--panel-2:#f0f0ed;--line:#dcdcd8;--text:#111;
  --muted:#6d6c68;--accent:#2a78d6;--ok:#0b8a0b;--bad:#c93c3c;--warn:#b86a12;--log:#fbfbfa}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#151514;--panel:#1d1d1c;--panel-2:#262624;
+/* dark: when the device asks for it (unless you chose Light in Settings), or when you chose Dark */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#151514;--panel:#1d1d1c;--panel-2:#262624;
  --line:#363634;--text:#f2f2ef;--muted:#9c9b94;--accent:#4a95ec;--ok:#46c446;--bad:#ff7b7b;--warn:#f0b35a;--log:#121211}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#151514;--panel:#1d1d1c;--panel-2:#262624;
+ --line:#363634;--text:#f2f2ef;--muted:#9c9b94;--accent:#4a95ec;--ok:#46c446;--bad:#ff7b7b;--warn:#f0b35a;--log:#121211}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",sans-serif;
@@ -224,7 +228,18 @@ pre .e{color:var(--bad)}pre .s{color:var(--accent);font-weight:600}
  .log{height:auto;flex:none}
  .panes{flex-direction:column}.pane{height:45vh;flex:none}
  .pane+.pane{border-left:0;border-top:1px solid var(--line)}
- .report{height:calc(100vh - 100px)}
+ /* phone: the sections move to a bar along the bottom edge, in thumb reach;
+    the top keeps the name, Stop and the menu, with the status on its own line */
+ body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+ .top{gap:8px 10px;padding:8px 12px}
+ .nav{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--panel);border-top:1px solid var(--line);
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
+ .nav button{flex:1;padding:9px 6px}
+ .chip{order:5;flex-basis:100%;min-width:0}
+ #chipText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .view{padding:12px}
+ .report{height:calc(100vh - 150px)}
+ #alert{bottom:calc(70px + env(safe-area-inset-bottom))}
  .stats{grid-template-columns:repeat(2,1fr)}
  .stat:nth-child(3n){border-right:1px solid var(--line)}.stat:nth-child(2n){border-right:0}
  .stat:nth-last-child(-n+3){border-bottom:1px solid var(--line)}.stat:nth-last-child(-n+2){border-bottom:0}
@@ -237,15 +252,13 @@ pre .e{color:var(--bad)}pre .s{color:var(--accent);font-weight:600}
   <button data-view="control" aria-current="page">Control</button>
   <button data-view="report">Deals &amp; prices</button>
   <button data-view="watchlist">Watchlist</button>
-  <button data-view="models">Models</button>
  </nav>
  <span class="spacer"></span>
  <span class="bar" id="reportTools" hidden><button id="reloadReport" title="Load the latest built report (Update database on the Control page builds a new one)">Reload report</button>
   <a href="/report" target="_blank" rel="noreferrer">Open in new tab</a></span>
  <span class="chip" id="chip"><span class="dot"></span><span id="chipText">Connecting…</span></span>
  <button class="danger" id="stopButton" hidden>Stop task</button>
- <a href="/" title="What viewers see">Viewer page</a>
- <span class="muted" id="whoami" style="font-size:12px"></span>
+ <!--usermenu-->
 </header>
 
 <main>
@@ -365,7 +378,7 @@ function showView(view){
 }
 function loadReport(){
  reportLoaded=true;$("reportOverlay").hidden=false;
- $("reportFrame").src="/report?t="+Date.now();
+ $("reportFrame").src="/report?embed=1&t="+Date.now();
 }
 $("reportFrame").addEventListener("load",()=>{if($("reportFrame").src)$("reportOverlay").hidden=true;});
 $("reloadReport").addEventListener("click",loadReport);
@@ -566,7 +579,6 @@ async function refresh(){
   if(!response.ok)throw Error(`HTTP ${response.status}`);
   const d=await response.json(),task=d.task,db=d.database,wt=d.watcher_task;
   const running=task?.status==="running", watching=wt?.status==="running";
-  $("whoami").textContent=d.user?`${d.user.email} · ${d.user.role}`:"";
 
   $("chip").className="chip "+(running||watching?"running":task?.status==="failed"?"failed":"");
   $("chipText").textContent=(running?`${task.name} running · since ${new Date(task.started_at).toLocaleTimeString()}`
@@ -628,7 +640,16 @@ async function refresh(){
   $("chip").className="chip failed";$("chipText").textContent="Dashboard not reachable";
  }
 }
-showView(location.hash.slice(1));
+/* No #view in the address: open on the page chosen in Settings (the menu's
+   copy in this browser first, then the saved one once it arrives). */
+const askedView=location.hash.slice(1);
+let startView="control";
+try{startView=JSON.parse(localStorage.getItem("userPrefs")||"{}").start_view||"control";}catch(e){}
+showView(askedView||startView);
+document.addEventListener("userprefs",e=>{
+ if(!askedView&&e.detail.start_view!==startView&&location.hash.slice(1)===startView){
+  startView=e.detail.start_view;showView(startView);}
+},{once:true});
 window.addEventListener("hashchange",()=>showView(location.hash.slice(1)));
 loadModels();loadWatchlist();refresh();setInterval(refresh,2000);
 </script></body></html>"""

@@ -7,6 +7,7 @@ control area for admins.
     /report       the report: admins get the full copy, viewers the viewer copy
     /admin        the control page (admins)
     /api/me       who you are
+    /api/prefs    your own settings (theme, start page); every signed-in user
     /api/status, /api/models, /api/watchlist, /api/action     admin only
 
 Every request is identified first (web/auth.py); admin pages and every
@@ -29,7 +30,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import backup
 from settings import SETTINGS
-from web import admin
+from web import admin, usermenu
 from web.auth import Authenticator, AuthError, User
 
 MAX_BODY = 200_000
@@ -100,17 +101,22 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
 
     # ------------------------------------------------------------ pages
     def report_response(request, path, current):
+        """The report file, with the theme applied in <head> and the menu
+        button added. ?embed=1 (the control page's Deals view, which has its
+        own menu) gets the theme only."""
         try:
             stat = path.stat()
         except OSError:
             return HTMLResponse(NO_REPORT, status_code=404)
-        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+        embed = request.query_params.get("embed") == "1"
+        variant = f"{current.role}-{'e' if embed else 'm'}-{usermenu.VERSION}"
+        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}-{variant}"'
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={"ETag": etag})
-        body = path.read_bytes()
-        if current.is_admin and path == admin.PUBLIC_REPORT_PATH:
-            body = body.replace(b"</body>", b'<a href="/admin" style="position:fixed;right:14px;'
-                                b'bottom:12px;font:13px system-ui">Admin</a></body>', 1)
+        body = path.read_bytes().replace(b"</head>", usermenu.HEAD.encode() + b"</head>", 1)
+        if not embed:
+            menu = usermenu.render(current, auth.mode, "report").encode()
+            body = body.replace(b"</body>", menu + b"</body>", 1)
         return Response(body, media_type="text/html; charset=utf-8",
                         headers={"ETag": etag, "Cache-Control": "private, no-cache"})
 
@@ -124,13 +130,31 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
         return report_response(request, path, current)
 
     @app.get("/admin")
-    def control_page(_: User = Depends(admin_only)):
-        return HTMLResponse(admin.PAGE, headers={"Cache-Control": "no-store"})
+    def control_page(current: User = Depends(admin_only)):
+        page = (admin.PAGE.replace("<!--userhead-->", usermenu.HEAD, 1)
+                .replace("<!--usermenu-->", usermenu.render(current, auth.mode, "admin"), 1))
+        return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
     # ------------------------------------------------------------ API
     @app.get("/api/me")
     def me(current: User = Depends(user)):
-        return {"email": current.email, "role": current.role}
+        return {"email": current.email, "role": current.role, "auth": auth.mode}
+
+    @app.get("/api/prefs")
+    def get_prefs(current: User = Depends(user)):
+        return JSONResponse(usermenu.load_prefs(current.email),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/prefs")
+    async def set_prefs(request: Request, current: User = Depends(user)):
+        """Your own settings (theme, start page): any signed-in user, viewers
+        included, may change their own and nobody else's."""
+        payload = await read_json(request)
+        try:
+            prefs = usermenu.save_prefs(current.email, payload)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {"ok": True, "prefs": prefs}
 
     @app.get("/api/status")
     def status(current: User = Depends(admin_only)):

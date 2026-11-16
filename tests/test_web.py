@@ -130,7 +130,8 @@ def test_valid_login_but_not_on_the_list(site):
 
 def test_roles(site):
     client, _ = site
-    assert client.get("/api/me", headers=as_user(ADMIN)).json() == {"email": ADMIN, "role": "admin"}
+    assert client.get("/api/me", headers=as_user(ADMIN)).json() == {
+        "email": ADMIN, "role": "admin", "auth": "cloudflare"}
     assert client.get("/api/me", headers=as_user(VIEWER.upper())).json()["role"] == "viewer"
 
 
@@ -155,6 +156,72 @@ def test_admin_gets_the_full_report(site):
     assert "FULL report" in client.get("/report", headers=as_user(ADMIN)).text
     home = client.get("/", headers=as_user(ADMIN)).text
     assert "viewer report" in home and 'href="/admin"' in home
+
+
+def test_everyone_gets_the_menu_but_only_admins_get_admin_links(site):
+    client, _ = site
+    viewer = client.get("/", headers=as_user(VIEWER)).text
+    assert 'id="umBtn"' in viewer and "Profile" in viewer and "Settings" in viewer
+    assert 'href="/admin' not in viewer and "Telegram" not in viewer
+    assert "Viewer" in viewer and VIEWER in viewer
+    admin_home = client.get("/", headers=as_user(ADMIN)).text
+    assert 'href="/admin"' in admin_home and 'href="/admin#models"' in admin_home
+    page = client.get("/admin", headers=as_user(ADMIN)).text
+    assert 'id="umBtn"' in page and 'href="/"' in page
+    assert "<!--usermenu-->" not in page and "<!--userhead-->" not in page
+    # the menu sits in the page once, and never inside the control page's report frame
+    assert page.count('id="umBtn"') == 1
+    embedded = client.get("/report?embed=1", headers=as_user(ADMIN)).text
+    assert "FULL report" in embedded and 'id="umBtn"' not in embedded
+
+
+def test_menu_and_embed_copies_are_cached_separately(site):
+    client, _ = site
+    menu = client.get("/report", headers=as_user(ADMIN)).headers["etag"]
+    embed = client.get("/report?embed=1", headers=as_user(ADMIN)).headers["etag"]
+    viewer = client.get("/report", headers=as_user(VIEWER)).headers["etag"]
+    assert len({menu, embed, viewer}) == 3
+
+
+def prefs_post(client, payload, email, origin=SITE):
+    import json
+    headers = {**as_user(email), "Content-Type": "application/json"}
+    if origin:
+        headers["Origin"] = origin
+    return client.post("/api/prefs", content=json.dumps(payload), headers=headers)
+
+
+def test_everyone_keeps_their_own_settings(site):
+    client, _ = site
+    assert client.get("/api/prefs", headers=as_user(VIEWER)).json() == {
+        "theme": "auto", "start_view": "control"}
+    r = prefs_post(client, {"theme": "dark"}, VIEWER)
+    assert r.status_code == 200 and r.json()["prefs"]["theme"] == "dark"
+    assert prefs_post(client, {"start_view": "watchlist"}, ADMIN).status_code == 200
+    assert client.get("/api/prefs", headers=as_user(VIEWER)).json()["theme"] == "dark"
+    assert client.get("/api/prefs", headers=as_user(ADMIN)).json() == {
+        "theme": "auto", "start_view": "watchlist"}
+    # saving one setting keeps the others
+    prefs_post(client, {"theme": "light"}, ADMIN)
+    assert client.get("/api/prefs", headers=as_user(ADMIN)).json() == {
+        "theme": "light", "start_view": "watchlist"}
+    # personal settings are not audited actions
+    assert admin.recent_audit() == []
+
+
+@pytest.mark.parametrize("payload", [
+    {"theme": "purple"}, {"start_view": "models"}, {"role": "admin"}, {"theme": ["dark"]}, {},
+])
+def test_settings_refuse_unknown_keys_and_values(site, payload):
+    client, _ = site
+    assert prefs_post(client, payload, VIEWER).status_code == 400
+    assert client.get("/api/prefs", headers=as_user(VIEWER)).json()["theme"] == "auto"
+
+
+def test_settings_changes_must_come_from_this_site(site):
+    client, _ = site
+    assert prefs_post(client, {"theme": "dark"}, VIEWER, origin="https://evil.example.com").status_code == 403
+    assert prefs_post(client, {"theme": "dark"}, VIEWER, origin=None).status_code == 403
 
 
 @pytest.mark.parametrize("path", ["/admin", "/api/status", "/api/models", "/api/watchlist"])
@@ -266,7 +333,7 @@ def test_local_mode_is_this_pc_only(tmp_path, monkeypatch):
     app = create_app({"web": LOCAL}, Authenticator(LOCAL),
                      {"jobs": FakeManager(), "watcher": FakeManager()})
     here = TestClient(app, base_url="http://127.0.0.1:8765")
-    assert here.get("/api/me").json() == {"email": "local", "role": "admin"}
+    assert here.get("/api/me").json() == {"email": "local", "role": "admin", "auth": "local"}
     assert TestClient(app, base_url="http://localhost:8765").get("/api/me").status_code == 200
     # what a request through a tunnel would look like
     assert TestClient(app, base_url=SITE).get("/api/me").status_code == 403
