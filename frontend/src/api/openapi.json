@@ -1296,6 +1296,26 @@
         ],
         "title": "Agreement"
       },
+      "Alerts": {
+        "properties": {
+          "telegram": {
+            "type": "boolean",
+            "title": "Telegram",
+            "description": "a bot token and chat are set up"
+          },
+          "deals": {
+            "type": "boolean",
+            "title": "Deals",
+            "description": "[alerts] deals: a message for each new deal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "telegram",
+          "deals"
+        ],
+        "title": "Alerts"
+      },
       "AuditEntry": {
         "properties": {
           "at": {
@@ -2433,10 +2453,26 @@
           },
           "auth": {
             "type": "string",
+            "enum": [
+              "local",
+              "tailscale",
+              "cloudflare"
+            ],
             "title": "Auth"
           },
           "prefs": {
             "$ref": "#/components/schemas/Prefs"
+          },
+          "alerts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Alerts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "admins only: the Telegram alert state"
           }
         },
         "type": "object",
@@ -2444,7 +2480,8 @@
           "email",
           "role",
           "auth",
-          "prefs"
+          "prefs",
+          "alerts"
         ],
         "title": "Me"
       },

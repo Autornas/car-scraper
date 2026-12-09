@@ -98,11 +98,17 @@ class PrefsChange(BaseModel):
     start_view: Literal["control", "report", "watchlist"] | None = None
 
 
+class Alerts(BaseModel):
+    telegram: bool = Field(description="a bot token and chat are set up")
+    deals: bool = Field(description="[alerts] deals: a message for each new deal")
+
+
 class Me(BaseModel):
     email: str
     role: Literal["admin", "viewer"]
-    auth: str
+    auth: Literal["local", "tailscale", "cloudflare"]
     prefs: Prefs
+    alerts: Alerts | None = Field(description="admins only: the Telegram alert state")
 
 
 class OtherListing(BaseModel):
@@ -439,8 +445,12 @@ def _group_index(conn):
 # --------------------------------------------------------------------------- #
 @router.get("/me", response_model=Me)
 def me(request: Request, current: User = Depends(current_user)):
+    alerts = None
+    if current.is_admin:
+        alerts = Alerts(telegram=admin.alerts.telegram_config() is not None,
+                        deals=bool(admin.SETTINGS["alerts"]["deals"]))
     return Me(email=current.email, role=current.role, auth=request.app.state.auth_mode,
-              prefs=Prefs(**usermenu.load_prefs(current.email)))
+              prefs=Prefs(**usermenu.load_prefs(current.email)), alerts=alerts)
 
 
 @router.patch("/me/prefs", response_model=Prefs, dependencies=[Depends(same_site)])

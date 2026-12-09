@@ -367,6 +367,19 @@ export interface components {
             /** Agreed */
             agreed: number;
         };
+        /** Alerts */
+        Alerts: {
+            /**
+             * Telegram
+             * @description a bot token and chat are set up
+             */
+            telegram: boolean;
+            /**
+             * Deals
+             * @description [alerts] deals: a message for each new deal
+             */
+            deals: boolean;
+        };
         /** AuditEntry */
         AuditEntry: {
             /** At */
@@ -666,9 +679,14 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "viewer";
-            /** Auth */
-            auth: string;
+            /**
+             * Auth
+             * @enum {string}
+             */
+            auth: "local" | "tailscale" | "cloudflare";
             prefs: components["schemas"]["Prefs"];
+            /** @description admins only: the Telegram alert state */
+            alerts: components["schemas"]["Alerts"] | null;
         };
         /** ModelFacet */
         ModelFacet: {

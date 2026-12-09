@@ -131,8 +131,9 @@ and the site details behind it, is in [ROADMAP.md](ROADMAP.md).
   monitoring.
 - [ ] **9. React web app:** a React + TypeScript frontend on a REST API,
   replacing the server-built pages. Done: the frontend project, price results
-  saved to the database, the `/api/v1` REST API. Next: app shell, deals
-  explorer, admin control and labelling, then switching `/` over. See
+  saved to the database, the `/api/v1` REST API, the app shell (pages,
+  navigation, menu, theme) at `/app`. Next: deals explorer, admin control and
+  labelling, then switching `/` over. See
   "Web app (React + REST API)" below.
 
 ## Configuration
@@ -524,6 +525,20 @@ until the new one replaces it.
   list is empty.
 - **Frontend** (`frontend/`): React + TypeScript (Vite), TanStack Query,
   React Router, TanStack Table, Recharts. Needs Node.js 20 or newer.
+- **Where it is served:** the dashboard serves the built app at
+  <http://127.0.0.1:8765/app/>, to the same signed-in users as the rest of the
+  site. Build it once (and again after each update):
+
+  ```powershell
+  cd frontend; npm install; npm run build
+  ```
+
+  | Page | Who | What |
+  |---|---|---|
+  | `/app/` | everyone | Deals: the best-priced candidates (the full explorer comes next) |
+  | `/app/market` | everyone | Market: the report's figures and verdicts |
+  | `/app/cars/<site>/<id>` | everyone | one car (comes with the explorer) |
+  | `/app/admin`, `/app/admin/labels`, `/app/admin/models` | admins | the admin area (for now they link to the old control page) |
 
 Develop it with two terminals:
 

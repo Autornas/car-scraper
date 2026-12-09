@@ -10,6 +10,9 @@ control area for admins.
     /api/prefs    your own settings (theme, start page); every signed-in user
     /api/status, /api/models, /api/watchlist, /api/action     admin only
     /api/v1/...   the REST API the React frontend uses (web/api.py)
+    /app/...      the React frontend (frontend/, built into frontend/dist);
+                  any path that isn't a built file gets its index.html, and
+                  the app's own router shows the page
 
 Every request is identified first (web/auth.py); admin pages and every
 admin API refuse viewers on the server, whatever the page shows. Changes
@@ -23,12 +26,13 @@ import json
 import sqlite3
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
 import backup
 from settings import SETTINGS
@@ -51,6 +55,11 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+NO_FRONTEND = """<!doctype html><meta charset="utf-8"><title>App not built</title>
+<body style="font:15px system-ui;padding:40px;color:#444">The new web app hasn't been built
+on this PC yet. In PowerShell, from the project folder: <code>cd frontend; npm install;
+npm run build</code>, then reload this page.</body>"""
 NO_REPORT = """<!doctype html><meta charset="utf-8"><title>No report yet</title>
 <body style="font:15px system-ui;padding:40px;color:#444">The price report hasn't been built
 yet. An admin can build it from the control page (Update database).</body>"""
@@ -139,6 +148,32 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
         page = (admin.PAGE.replace("<!--userhead-->", usermenu.HEAD, 1)
                 .replace("<!--usermenu-->", usermenu.render(current, auth.mode, "admin"), 1))
         return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+    # ------------------------------------------------------------ the React app
+    @app.get("/app", include_in_schema=False)
+    def app_root(_: User = Depends(user)):
+        return RedirectResponse("/app/", status_code=308)
+
+    @app.get("/app/{path:path}", include_in_schema=False)
+    def app_files(path: str, _: User = Depends(user)):
+        """A built file, or index.html for the app's own routes (/app/cars/...).
+        Hashed assets never change, so browsers keep them; index.html is
+        checked every time so a new build shows at once."""
+        dist = FRONTEND_DIST.resolve()
+        index = dist / "index.html"
+        if not index.is_file():
+            return HTMLResponse(NO_FRONTEND, status_code=503)
+        if path:
+            wanted = (dist / path).resolve()
+            if not wanted.is_relative_to(dist):
+                raise HTTPException(404, "Not found.")
+            if wanted.is_file():
+                cache = ("public, max-age=31536000, immutable" if path.startswith("assets/")
+                         else "no-cache")
+                return FileResponse(wanted, headers={"Cache-Control": cache})
+            if path.startswith("assets/") or "." in path.rsplit("/", 1)[-1]:
+                raise HTTPException(404, "Not found.")   # a missing file, not a page
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     # ------------------------------------------------------------ API
     @app.get("/api/me")

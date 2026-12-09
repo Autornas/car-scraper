@@ -351,10 +351,63 @@ def test_me_and_prefs(api):
     client, _, _ = api
     me = get(client, "/me", VIEWER).json()
     assert me == {"email": VIEWER, "role": "viewer", "auth": "cloudflare",
-                  "prefs": {"theme": "auto", "start_view": "control"}}
+                  "prefs": {"theme": "auto", "start_view": "control"}, "alerts": None}
+    assert set(get(client, "/me").json()["alerts"]) == {"telegram", "deals"}   # admins only
     response = send(client, "PATCH", "/me/prefs", {"theme": "dark"}, VIEWER)
     assert response.status_code == 200 and response.json()["theme"] == "dark"
     assert get(client, "/me", VIEWER).json()["prefs"]["theme"] == "dark"
     assert get(client, "/me").json()["prefs"]["theme"] == "auto"        # only your own
     assert send(client, "PATCH", "/me/prefs", {"theme": "neon"}, VIEWER).status_code == 422
     assert send(client, "PATCH", "/me/prefs", {}, VIEWER).status_code == 400
+
+
+# --------------------------------------------------------------------------- #
+# the React app under /app
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def built_app(api, tmp_path, monkeypatch):
+    """A stand-in for frontend/dist."""
+    import web.app
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>app</title>", encoding="utf-8")
+    (dist / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
+    (dist / "theme.js").write_text("// theme", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("outside dist", encoding="utf-8")
+    monkeypatch.setattr(web.app, "FRONTEND_DIST", dist)
+    return api[0]
+
+
+def app_get(client, path, email=ADMIN):
+    return client.get(path, headers=as_user(email), follow_redirects=False)
+
+
+def test_app_pages_get_the_index_and_files_are_served(built_app):
+    for path in ("/app/", "/app/market", "/app/cars/autoplius/1", "/app/admin/labels"):
+        response = app_get(built_app, path, VIEWER)
+        assert response.status_code == 200 and "<title>app</title>" in response.text, path
+        assert response.headers["cache-control"] == "no-cache"
+    asset = app_get(built_app, "/app/assets/index-abc123.js")
+    assert asset.text == "console.log(1)" and "immutable" in asset.headers["cache-control"]
+    assert app_get(built_app, "/app/theme.js").headers["cache-control"] == "no-cache"
+    assert app_get(built_app, "/app").headers["location"] == "/app/"
+
+
+def test_app_refuses_missing_files_and_paths_outside_it(built_app):
+    assert app_get(built_app, "/app/assets/index-old.js").status_code == 404
+    assert app_get(built_app, "/app/favicon.ico").status_code == 404
+    for path in ("/app/../secret.txt", "/app/..%2Fsecret.txt", "/app/%2e%2e/secret.txt"):
+        response = app_get(built_app, path)
+        assert "outside dist" not in response.text, path
+
+
+def test_app_needs_a_sign_in(built_app):
+    assert built_app.get("/app/").status_code == 401
+    assert built_app.get("/app/assets/index-abc123.js").status_code == 401
+
+
+def test_app_not_built_says_how_to_build_it(api, tmp_path, monkeypatch):
+    import web.app
+    monkeypatch.setattr(web.app, "FRONTEND_DIST", tmp_path / "nothing")
+    response = app_get(api[0], "/app/")
+    assert response.status_code == 503 and "npm run build" in response.text
