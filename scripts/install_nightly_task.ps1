@@ -27,8 +27,13 @@ if (-not (Test-Path $Python)) {
     throw "No virtual environment at $Python. Create it first (see README, Setup)."
 }
 
-$Action = New-ScheduledTaskAction -Execute $Python `
-    -Argument "`"$(Join-Path $Project 'scripts\nightly.py')`"" -WorkingDirectory $Project
+# conhost --headless gives python (and the scrapers it starts) a console that is
+# never shown, so no window sits on screen for the ~2 h run. pythonw has no
+# console at all, and failed for the dashboard; output goes to data\logs anyway.
+$Conhost = Join-Path $env:SystemRoot "System32\conhost.exe"
+$Action = New-ScheduledTaskAction -Execute $Conhost `
+    -Argument "--headless `"$Python`" `"$(Join-Path $Project 'scripts\nightly.py')`"" `
+    -WorkingDirectory $Project
 $Trigger = New-ScheduledTaskTrigger -Daily -At $At
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd `
     -ExecutionTimeLimit (New-TimeSpan -Hours 6)
