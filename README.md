@@ -129,6 +129,11 @@ and the site details behind it, is in [ROADMAP.md](ROADMAP.md).
   Access sign-in, watcher alongside tasks, audit log, Telegram alerts.
 - [ ] **8. Go live:** Cloudflare Tunnel + Access, Windows service, backups,
   monitoring.
+- [ ] **9. React web app:** a React + TypeScript frontend on a REST API,
+  replacing the server-built pages. Done: the frontend project, price results
+  saved to the database, the `/api/v1` REST API. Next: app shell, deals
+  explorer, admin control and labelling, then switching `/` over. See
+  "Web app (React + REST API)" below.
 
 ## Configuration
 
@@ -502,6 +507,43 @@ unread cars relative to their expected price, best first (`--candidates N`,
 default 300). Fetching an ad also reads its parameter table (kW, gearbox,
 body, declared defect, first-registration country). Use `--all-descriptions`
 on a scrape to restore the old fetch-everything behaviour.
+
+## Web app (React + REST API)
+
+The new website is being built next to the current one, which keeps working
+until the new one replaces it.
+
+- **REST API** (`scripts/web/api.py`, under `/api/v1`): cars with filters,
+  sorting and paging, one car's details (price history, group, similar cars),
+  filter values, report figures, labels, and the admin controls. Same sign-in,
+  roles, same-site rule and audit log as the rest of the site. The list of
+  endpoints is at the top of the file.
+- **Where the cars come from:** each report build (`autoplius_stats.py`) also
+  saves its results to the `priced_cars` table (`scripts/collectors/priced.py`).
+  Until the report has been rebuilt once with this version, the API's car
+  list is empty.
+- **Frontend** (`frontend/`): React + TypeScript (Vite), TanStack Query,
+  React Router, TanStack Table, Recharts. Needs Node.js 20 or newer.
+
+Develop it with two terminals:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\scraper_dashboard.py --no-watcher
+```
+
+```powershell
+cd frontend; npm install; npm run dev
+```
+
+and open <http://localhost:5173/app/>. Vite reloads the page on every save
+and passes `/api` calls to the Python server.
+
+**After changing `web/api.py`**, refresh the TypeScript types so the
+frontend sees the change (a test fails until you do):
+
+```powershell
+cd frontend; npm run gen:api
+```
 
 ## Price model and flags
 

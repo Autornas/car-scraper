@@ -43,6 +43,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from collectors import priced
 from collectors.dupes import find_duplicates, save_duplicates
 from collectors.verdicts import (FAKE_PRICE_FLAGS, IMPLAUSIBLE_SHARE, MIN_MODEL_CARS,
                                  TOO_CHEAP_FLAG, VERDICTS, classify, country_flags,
@@ -1940,6 +1941,12 @@ def main():
     public = Path(args.public_output) if args.public_output else out.with_name("report_public.html")
     public.write_text(HTML.replace("__DATA__", page_data(
         viewer_payload(payload, SETTINGS["web"]["viewer_descriptions"]))), encoding="utf-8")
+    # The same results for the website's API (web/api.py), one row per car.
+    con = sqlite3.connect(args.db, timeout=30)
+    try:
+        priced.save(con, cars, cols, packed, payload["meta"], glist)
+    finally:
+        con.close()
 
     m = payload["meta"]
     detail = ", ".join(f"{v} {k}" for k, v in sorted(skipped.items(), key=lambda kv: -kv[1]))

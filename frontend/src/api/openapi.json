@@ -1,0 +1,3025 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Car deals API",
+    "description": "The website's REST API (scripts/web/api.py).",
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "summary": "Me",
+        "operationId": "me_api_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/prefs": {
+      "patch": {
+        "summary": "Change Prefs",
+        "operationId": "change_prefs_api_v1_me_prefs_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrefsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prefs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars": {
+      "get": {
+        "summary": "List Cars",
+        "operationId": "list_cars_api_v1_cars_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "words in the title, make or model",
+              "title": "Q"
+            },
+            "description": "words in the title, make or model"
+          },
+          {
+            "name": "make",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Make"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "autoplius",
+                  "autogidas"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "deal",
+                      "unchecked",
+                      "damaged",
+                      "problem",
+                      "not a real price"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "none",
+                    "type": "string"
+                  }
+                ]
+              },
+              "description": "\"none\" = no verdict",
+              "default": [],
+              "title": "Verdict"
+            },
+            "description": "\"none\" = no verdict"
+          },
+          {
+            "name": "fuel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Fuel"
+            }
+          },
+          {
+            "name": "gearbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Gearbox"
+            }
+          },
+          {
+            "name": "body",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "title": "Body"
+            }
+          },
+          {
+            "name": "year_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1900
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Min"
+            }
+          },
+          {
+            "name": "year_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1900
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Max"
+            }
+          },
+          {
+            "name": "price_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Min"
+            }
+          },
+          {
+            "name": "price_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price Max"
+            }
+          },
+          {
+            "name": "km_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Km Max"
+            }
+          },
+          {
+            "name": "power_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Power Min"
+            }
+          },
+          {
+            "name": "dealer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dealer"
+            }
+          },
+          {
+            "name": "include_gone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Gone"
+            }
+          },
+          {
+            "name": "include_stale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Stale"
+            }
+          },
+          {
+            "name": "under_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "only cars priced under their low end",
+              "default": false,
+              "title": "Under Only"
+            },
+            "description": "only cars priced under their low end"
+          },
+          {
+            "name": "labelled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "admins: only (un)labelled cars",
+              "title": "Labelled"
+            },
+            "description": "admins: only (un)labelled cars"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "best",
+                "price_asc",
+                "price_desc",
+                "year_desc",
+                "year_asc",
+                "km_asc",
+                "newest",
+                "drop_desc"
+              ],
+              "type": "string",
+              "default": "best",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars/{source}/{ad_id}": {
+      "get": {
+        "summary": "Car Detail",
+        "operationId": "car_detail_api_v1_cars__source___ad_id__get",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autoplius",
+                "autogidas"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "ad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Za-z-]{1,40}$",
+              "title": "Ad Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars/{source}/{ad_id}/similar": {
+      "get": {
+        "summary": "Similar Cars",
+        "description": "The cars this one is compared with: same make and model, year within\none, mileage within 30% when known, no problem flags, cheapest first.\nThe same fuel when that still leaves enough of them.",
+        "operationId": "similar_cars_api_v1_cars__source___ad_id__similar_get",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autoplius",
+                "autogidas"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "ad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Za-z-]{1,40}$",
+              "title": "Ad Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CarSummary"
+                  },
+                  "title": "Response Similar Cars Api V1 Cars  Source   Ad Id  Similar Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facets": {
+      "get": {
+        "summary": "Facets",
+        "description": "The values the filters offer, with how many cars (still listed) have\neach. Counted once per report build.",
+        "operationId": "facets_api_v1_facets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/overview": {
+      "get": {
+        "summary": "Overview",
+        "operationId": "overview_api_v1_stats_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/price-by-year": {
+      "get": {
+        "summary": "Price By Year",
+        "description": "Asking prices per model year, sound cars only (no problem flags, no\nprice outliers), still listed. Years with fewer than `min_n` cars are left out.",
+        "operationId": "price_by_year_api_v1_stats_price_by_year_get",
+        "parameters": [
+          {
+            "name": "make",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Make"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "min_n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 3,
+              "title": "Min N"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/YearPoint"
+                  },
+                  "title": "Response Price By Year Api V1 Stats Price By Year Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars/{source}/{ad_id}/label": {
+      "put": {
+        "summary": "Set Label",
+        "operationId": "set_label_api_v1_cars__source___ad_id__label_put",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autoplius",
+                "autogidas"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "ad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Za-z-]{1,40}$",
+              "title": "Ad Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove Label",
+        "operationId": "remove_label_api_v1_cars__source___ad_id__label_delete",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autoplius",
+                "autogidas"
+              ],
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "ad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Za-z-]{1,40}$",
+              "title": "Ad Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/labels/queue": {
+      "get": {
+        "summary": "Label Queue",
+        "description": "Cars still listed that you haven't labelled, furthest under their\nlow end first: the ones where your answer teaches the most.",
+        "operationId": "label_queue_api_v1_labels_queue_get",
+        "parameters": [
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "deal",
+                  "unchecked",
+                  "damaged",
+                  "problem",
+                  "not a real price"
+                ],
+                "type": "string"
+              },
+              "default": [
+                "deal",
+                "unchecked"
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CarSummary"
+                  },
+                  "title": "Response Label Queue Api V1 Labels Queue Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/labels/agreement": {
+      "get": {
+        "summary": "Label Agreement",
+        "description": "Per verdict: how many cars, how many you labelled, and how many of\nyour labels agree with it. Live: a label counts the moment it is set.",
+        "operationId": "label_agreement_api_v1_labels_agreement_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Agreement"
+                  },
+                  "type": "array",
+                  "title": "Response Label Agreement Api V1 Labels Agreement Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/status": {
+      "get": {
+        "summary": "Admin Status",
+        "operationId": "admin_status_api_v1_admin_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/jobs": {
+      "post": {
+        "summary": "Start Job",
+        "operationId": "start_job_api_v1_admin_jobs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "something is already running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/jobs/{runner}": {
+      "delete": {
+        "summary": "Stop Job",
+        "operationId": "stop_job_api_v1_admin_jobs__runner__delete",
+        "parameters": [
+          {
+            "name": "runner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "jobs",
+                "watcher"
+              ],
+              "type": "string",
+              "title": "Runner"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "nothing was running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/models": {
+      "get": {
+        "summary": "Get Models",
+        "operationId": "get_models_api_v1_admin_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Models",
+        "operationId": "put_models_api_v1_admin_models_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelListChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelListSaved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/watchlist": {
+      "get": {
+        "summary": "Get Watchlist",
+        "operationId": "get_watchlist_api_v1_admin_watchlist_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Watchlist Api V1 Admin Watchlist Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Watchlist",
+        "operationId": "put_watchlist_api_v1_admin_watchlist_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Put Watchlist Api V1 Admin Watchlist Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "summary": "Audit Log",
+        "operationId": "audit_log_api_v1_admin_audit_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Audit Log Api V1 Admin Audit Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminStatus": {
+        "properties": {
+          "task": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "logs": {
+            "items": {},
+            "type": "array",
+            "title": "Logs"
+          },
+          "watcher_task": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watcher Task"
+          },
+          "watcher_logs": {
+            "items": {},
+            "type": "array",
+            "title": "Watcher Logs"
+          },
+          "sites": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sites"
+          },
+          "database": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Database"
+          },
+          "backup": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup"
+          },
+          "report_exists": {
+            "type": "boolean",
+            "title": "Report Exists"
+          },
+          "audit": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Audit"
+          },
+          "user": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "User"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "logs",
+          "watcher_task",
+          "watcher_logs",
+          "sites",
+          "database",
+          "backup",
+          "report_exists",
+          "audit",
+          "user"
+        ],
+        "title": "AdminStatus"
+      },
+      "Agreement": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "labelled": {
+            "type": "integer",
+            "title": "Labelled"
+          },
+          "agreed": {
+            "type": "integer",
+            "title": "Agreed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "n",
+          "labelled",
+          "agreed"
+        ],
+        "title": "Agreement"
+      },
+      "AuditEntry": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "email",
+          "action",
+          "detail"
+        ],
+        "title": "AuditEntry"
+      },
+      "CarDetail": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "autoplius",
+              "autogidas"
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "make": {
+            "type": "string",
+            "title": "Make"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "mileage_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mileage Km"
+          },
+          "fuel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel"
+          },
+          "engine_l": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine L"
+          },
+          "power_kw": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Kw"
+          },
+          "gearbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gearbox"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "dealer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dealer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected",
+            "description": "typical asking price for this car"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo",
+            "description": "low end of the usual range (p10)"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi",
+            "description": "high end of the usual range (p90)"
+          },
+          "likely_sale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likely Sale"
+          },
+          "vs_low_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Low Pct",
+            "description": "price vs the low end: -20 = 20% under"
+          },
+          "drop_pct": {
+            "type": "number",
+            "title": "Drop Pct"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "gone": {
+            "type": "boolean",
+            "title": "Gone"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "deal",
+                  "unchecked",
+                  "damaged",
+                  "problem",
+                  "not a real price"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "also": {
+            "items": {
+              "$ref": "#/components/schemas/OtherListing"
+            },
+            "type": "array",
+            "title": "Also"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "deal",
+                  "damaged",
+                  "fake"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "your label; always null for viewers"
+          },
+          "grp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grp"
+          },
+          "q25": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q25"
+          },
+          "q75": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q75"
+          },
+          "km_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km Ratio"
+          },
+          "first_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Price"
+          },
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "outlier": {
+            "type": "boolean",
+            "title": "Outlier"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "description_checked": {
+            "type": "boolean",
+            "title": "Description Checked"
+          },
+          "similar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Similar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sold_similar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoldSimilar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_history": {
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            },
+            "type": "array",
+            "title": "Price History"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroupStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "make",
+          "model",
+          "title",
+          "year",
+          "price",
+          "mileage_km",
+          "fuel",
+          "engine_l",
+          "power_kw",
+          "gearbox",
+          "body",
+          "location",
+          "dealer",
+          "link",
+          "expected",
+          "lo",
+          "hi",
+          "likely_sale",
+          "vs_low_pct",
+          "drop_pct",
+          "days",
+          "gone",
+          "stale",
+          "verdict",
+          "flags",
+          "also",
+          "label",
+          "grp",
+          "q25",
+          "q75",
+          "km_ratio",
+          "first_price",
+          "first_seen",
+          "last_seen",
+          "outlier",
+          "description",
+          "description_checked",
+          "similar",
+          "sold_similar",
+          "price_history",
+          "group"
+        ],
+        "title": "CarDetail"
+      },
+      "CarPage": {
+        "properties": {
+          "report_built": {
+            "type": "boolean",
+            "title": "Report Built"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CarSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_built",
+          "total",
+          "page",
+          "page_size",
+          "items"
+        ],
+        "title": "CarPage"
+      },
+      "CarSummary": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "autoplius",
+              "autogidas"
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "make": {
+            "type": "string",
+            "title": "Make"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "mileage_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mileage Km"
+          },
+          "fuel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel"
+          },
+          "engine_l": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine L"
+          },
+          "power_kw": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Kw"
+          },
+          "gearbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gearbox"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "dealer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dealer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected",
+            "description": "typical asking price for this car"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo",
+            "description": "low end of the usual range (p10)"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi",
+            "description": "high end of the usual range (p90)"
+          },
+          "likely_sale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likely Sale"
+          },
+          "vs_low_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vs Low Pct",
+            "description": "price vs the low end: -20 = 20% under"
+          },
+          "drop_pct": {
+            "type": "number",
+            "title": "Drop Pct"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "gone": {
+            "type": "boolean",
+            "title": "Gone"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "deal",
+                  "unchecked",
+                  "damaged",
+                  "problem",
+                  "not a real price"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "also": {
+            "items": {
+              "$ref": "#/components/schemas/OtherListing"
+            },
+            "type": "array",
+            "title": "Also"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "deal",
+                  "damaged",
+                  "fake"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "your label; always null for viewers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "make",
+          "model",
+          "title",
+          "year",
+          "price",
+          "mileage_km",
+          "fuel",
+          "engine_l",
+          "power_kw",
+          "gearbox",
+          "body",
+          "location",
+          "dealer",
+          "link",
+          "expected",
+          "lo",
+          "hi",
+          "likely_sale",
+          "vs_low_pct",
+          "drop_pct",
+          "days",
+          "gone",
+          "stale",
+          "verdict",
+          "flags",
+          "also",
+          "label"
+        ],
+        "title": "CarSummary"
+      },
+      "Count": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "Count"
+      },
+      "Facets": {
+        "properties": {
+          "makes": {
+            "items": {
+              "$ref": "#/components/schemas/MakeFacet"
+            },
+            "type": "array",
+            "title": "Makes"
+          },
+          "fuels": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array",
+            "title": "Fuels"
+          },
+          "gearboxes": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array",
+            "title": "Gearboxes"
+          },
+          "bodies": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array",
+            "title": "Bodies"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array",
+            "title": "Verdicts"
+          },
+          "year_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Min"
+          },
+          "year_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Max"
+          },
+          "price_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Min"
+          },
+          "price_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "makes",
+          "fuels",
+          "gearboxes",
+          "bodies",
+          "sources",
+          "verdicts",
+          "year_min",
+          "year_max",
+          "price_min",
+          "price_max"
+        ],
+        "title": "Facets"
+      },
+      "GroupStats": {
+        "properties": {
+          "grp": {
+            "type": "string",
+            "title": "Grp"
+          },
+          "gen": {
+            "type": "string",
+            "title": "Gen"
+          },
+          "band": {
+            "type": "string",
+            "title": "Band"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "p25": {
+            "type": "integer",
+            "title": "P25"
+          },
+          "median": {
+            "type": "integer",
+            "title": "Median"
+          },
+          "p75": {
+            "type": "integer",
+            "title": "P75"
+          },
+          "median_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Km"
+          },
+          "spread": {
+            "type": "number",
+            "title": "Spread"
+          },
+          "err": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Err"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grp",
+          "gen",
+          "band",
+          "n",
+          "p25",
+          "median",
+          "p75",
+          "median_km",
+          "spread",
+          "err"
+        ],
+        "title": "GroupStats"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobStart": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "update",
+              "rescrape_all",
+              "build_report",
+              "start_watcher"
+            ],
+            "title": "Task"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "JobStart"
+      },
+      "LabelChange": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "enum": [
+              "deal",
+              "damaged",
+              "fake"
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "LabelChange"
+      },
+      "MakeFacet": {
+        "properties": {
+          "make": {
+            "type": "string",
+            "title": "Make"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelFacet"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "make",
+          "count",
+          "models"
+        ],
+        "title": "MakeFacet"
+      },
+      "Me": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "viewer"
+            ],
+            "title": "Role"
+          },
+          "auth": {
+            "type": "string",
+            "title": "Auth"
+          },
+          "prefs": {
+            "$ref": "#/components/schemas/Prefs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "role",
+          "auth",
+          "prefs"
+        ],
+        "title": "Me"
+      },
+      "ModelFacet": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "count"
+        ],
+        "title": "ModelFacet"
+      },
+      "ModelList": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "count"
+        ],
+        "title": "ModelList"
+      },
+      "ModelListChange": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ModelListChange"
+      },
+      "ModelListSaved": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "message",
+          "text",
+          "count"
+        ],
+        "title": "ModelListSaved"
+      },
+      "OtherListing": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "price",
+          "link"
+        ],
+        "title": "OtherListing"
+      },
+      "Overview": {
+        "properties": {
+          "report_built": {
+            "type": "boolean",
+            "title": "Report Built"
+          },
+          "generated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated"
+          },
+          "cars": {
+            "type": "integer",
+            "title": "Cars"
+          },
+          "models": {
+            "type": "integer",
+            "title": "Models"
+          },
+          "groups": {
+            "type": "integer",
+            "title": "Groups"
+          },
+          "priced": {
+            "type": "integer",
+            "title": "Priced"
+          },
+          "median_price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Price"
+          },
+          "price_drops": {
+            "type": "integer",
+            "title": "Price Drops"
+          },
+          "duplicates": {
+            "type": "integer",
+            "title": "Duplicates"
+          },
+          "stale": {
+            "type": "integer",
+            "title": "Stale"
+          },
+          "stale_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Days"
+          },
+          "sold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoldStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sale Ratio",
+            "description": "likely sale / typical asking, from cars that left"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictStat"
+            },
+            "type": "array",
+            "title": "Verdicts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_built",
+          "generated",
+          "cars",
+          "models",
+          "groups",
+          "priced",
+          "median_price",
+          "price_drops",
+          "duplicates",
+          "stale",
+          "stale_days",
+          "sold",
+          "sale_ratio",
+          "verdicts"
+        ],
+        "title": "Overview"
+      },
+      "Prefs": {
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "title": "Theme"
+          },
+          "start_view": {
+            "type": "string",
+            "enum": [
+              "control",
+              "report",
+              "watchlist"
+            ],
+            "title": "Start View"
+          }
+        },
+        "type": "object",
+        "required": [
+          "theme",
+          "start_view"
+        ],
+        "title": "Prefs"
+      },
+      "PrefsChange": {
+        "properties": {
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "start_view": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "control",
+                  "report",
+                  "watchlist"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start View"
+          }
+        },
+        "type": "object",
+        "title": "PrefsChange"
+      },
+      "PricePoint": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "price"
+        ],
+        "title": "PricePoint"
+      },
+      "Result": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "Result"
+      },
+      "Similar": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "cheaper": {
+            "type": "integer",
+            "title": "Cheaper"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p25": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P25"
+          },
+          "p75": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P75"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "cheaper",
+          "median",
+          "p25",
+          "p75"
+        ],
+        "title": "Similar"
+      },
+      "SoldSimilar": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "median": {
+            "type": "integer",
+            "title": "Median"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "median"
+        ],
+        "title": "SoldSimilar"
+      },
+      "SoldStats": {
+        "properties": {
+          "gone": {
+            "type": "integer",
+            "title": "Gone"
+          },
+          "cheap_n": {
+            "type": "integer",
+            "title": "Cheap N"
+          },
+          "dear_n": {
+            "type": "integer",
+            "title": "Dear N"
+          },
+          "cheap_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cheap Days"
+          },
+          "dear_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dear Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gone",
+          "cheap_n",
+          "dear_n",
+          "cheap_days",
+          "dear_days"
+        ],
+        "title": "SoldStats"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerdictStat": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "gone_n": {
+            "type": "integer",
+            "title": "Gone N"
+          },
+          "gone_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gone Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "n",
+          "gone_n",
+          "gone_days"
+        ],
+        "title": "VerdictStat"
+      },
+      "YearPoint": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "p25": {
+            "type": "integer",
+            "title": "P25"
+          },
+          "median": {
+            "type": "integer",
+            "title": "Median"
+          },
+          "p75": {
+            "type": "integer",
+            "title": "P75"
+          },
+          "median_expected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Expected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "n",
+          "p25",
+          "median",
+          "p75",
+          "median_expected"
+        ],
+        "title": "YearPoint"
+      }
+    }
+  }
+}

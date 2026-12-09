@@ -9,6 +9,7 @@ control area for admins.
     /api/me       who you are
     /api/prefs    your own settings (theme, start page); every signed-in user
     /api/status, /api/models, /api/watchlist, /api/action     admin only
+    /api/v1/...   the REST API the React frontend uses (web/api.py)
 
 Every request is identified first (web/auth.py); admin pages and every
 admin API refuse viewers on the server, whatever the page shows. Changes
@@ -25,12 +26,13 @@ from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import backup
 from settings import SETTINGS
-from web import admin, usermenu
+from web import admin, api, usermenu
 from web.auth import Authenticator, AuthError, User
 
 MAX_BODY = 200_000
@@ -78,6 +80,9 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=2000)
     app.state.managers = managers
+    app.state.settings = settings
+    app.state.auth_mode = auth.mode
+    app.include_router(api.router)
 
     @app.middleware("http")
     async def identify_and_harden(request: Request, call_next):
@@ -158,18 +163,8 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
 
     @app.get("/api/status")
     def status(current: User = Depends(admin_only)):
-        task, logs = managers["jobs"].snapshot()
-        watcher_task, watcher_logs = managers["watcher"].snapshot()
-        return JSONResponse({
-            "task": task, "logs": logs[-500:],
-            "watcher_task": watcher_task, "watcher_logs": watcher_logs[-500:],
-            "sites": [site.SOURCE for site in admin.enabled_sites()],
-            "database": admin.database_summary(),
-            "backup": backup.status(),
-            "report_exists": admin.REPORT_PATH.exists(),
-            "audit": admin.recent_audit(),
-            "user": {"email": current.email, "role": current.role},
-        }, headers={"Cache-Control": "no-store"})
+        return JSONResponse(api.status_payload(managers, current),
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/models")
     def models(_: User = Depends(admin_only)):
@@ -253,5 +248,13 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
     @app.exception_handler(HTTPException)
     async def http_error(_request, exc):
         return JSONResponse({"ok": False, "message": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request, exc):
+        """A bad query or body, in the same shape as every other refusal."""
+        first = exc.errors()[0] if exc.errors() else {}
+        where = ".".join(str(part) for part in first.get("loc", ()) if part != "body")
+        message = f"{where}: {first.get('msg', 'invalid')}" if where else first.get("msg", "Invalid request.")
+        return JSONResponse({"ok": False, "message": message}, status_code=422)
 
     return app
