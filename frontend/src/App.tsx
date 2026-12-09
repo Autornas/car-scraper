@@ -1,12 +1,20 @@
-// The app's pages. Everything lives under /app (the Python server serves the
-// built app there), so the router's paths are relative to it.
+// The app's pages; the Python server sends index.html for each of these
+// addresses (web/app.py) and the router shows the page. Pages with
+// charts load on first visit, so the deals list doesn't wait for the chart
+// library.
+import { lazy } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import Layout from './components/Layout'
-import { ControlPage, LabelsPage, ModelsPage } from './pages/AdminPages'
-import CarPage from './pages/CarPage'
 import DealsPage from './pages/DealsPage'
-import MarketPage from './pages/MarketPage'
 import NotFoundPage from './pages/NotFoundPage'
+
+const CarPage = lazy(() => import('./pages/CarPage'))
+const MarketPage = lazy(() => import('./pages/MarketPage'))
+// the admin pages: only admins ever download them
+const ControlPage = lazy(() => import('./pages/ControlPage'))
+const LabelsPage = lazy(() => import('./pages/LabelsPage'))
+const ModelsPage = lazy(() => import('./pages/ModelsPage'))
+const WatchlistPage = lazy(() => import('./pages/WatchlistPage'))
 
 const router = createBrowserRouter(
   [
@@ -19,11 +27,11 @@ const router = createBrowserRouter(
         { path: 'admin', element: <ControlPage /> },
         { path: 'admin/labels', element: <LabelsPage /> },
         { path: 'admin/models', element: <ModelsPage /> },
+        { path: 'admin/watchlist', element: <WatchlistPage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },
   ],
-  { basename: '/app' },
 )
 
 export default function App() {

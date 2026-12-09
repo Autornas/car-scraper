@@ -2,11 +2,11 @@
 // page below it. Admin pages only appear in the navigation for admins; the
 // server refuses viewers on them anyway. On phones the navigation becomes a
 // bar along the bottom of the screen.
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useMe } from '../api/queries'
 import { applyTheme, rememberPrefs } from '../theme'
-import { CarIcon, ChartIcon, ListIcon, PanelIcon, TagIcon } from './icons'
+import { CarIcon, ChartIcon, ListIcon, PanelIcon, StarIcon, TagIcon } from './icons'
 import UserMenu from './UserMenu'
 
 const PAGES = [
@@ -14,6 +14,7 @@ const PAGES = [
   { to: '/market', label: 'Market', icon: <ChartIcon />, admin: false, end: false },
   { to: '/admin', label: 'Control', icon: <PanelIcon />, admin: true, end: true },
   { to: '/admin/labels', label: 'Labelling', icon: <TagIcon />, admin: true, end: false },
+  { to: '/admin/watchlist', label: 'Watchlist', icon: <StarIcon />, admin: true, end: false },
   { to: '/admin/models', label: 'Models', icon: <ListIcon />, admin: true, end: false },
 ]
 
@@ -53,7 +54,9 @@ export default function Layout() {
         <UserMenu me={me.data} />
       </header>
       <main className="page">
-        <Outlet context={me.data} />
+        <Suspense fallback={<p className="muted">Loading…</p>}>
+          <Outlet context={me.data} />
+        </Suspense>
       </main>
     </div>
   )

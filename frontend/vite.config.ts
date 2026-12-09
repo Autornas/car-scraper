@@ -6,8 +6,6 @@ const API_SERVER = 'http://127.0.0.1:8765'
 
 export default defineConfig({
   plugins: [react()],
-  // served by the Python server under /app until it replaces the old pages
-  base: '/app/',
   server: {
     port: 5173,
     strictPort: true,

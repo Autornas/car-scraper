@@ -1,72 +1,87 @@
-// The deals: for now the best-priced candidates. The full explorer (filters,
-// sorting, paging, car pages) replaces this table next.
-import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { api, type CarSummary } from '../api/client'
-import { ExternalIcon } from '../components/icons'
-import { eur, int, km, pct } from '../format'
+// The deals explorer: every priced car, filtered, sorted and paged on the
+// server. The filters live in the address bar (src/filters.ts).
+import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useCars, useFacets, useMe } from '../api/queries'
+import CarList from '../components/CarList'
+import FilterPanel from '../components/FilterPanel'
+import Pager from '../components/Pager'
+import { activeCount, PAGE_SIZE, readFilters, SORTS, toQuery, writeFilters, type Filters } from '../filters'
+import { int } from '../format'
 import usePageTitle from '../usePageTitle'
-
-function useBestCars() {
-  return useQuery({
-    queryKey: ['cars', { sort: 'best', verdict: ['deal', 'unchecked'], page_size: 25 }],
-    queryFn: async () =>
-      (await api.GET('/api/v1/cars', {
-        params: { query: { sort: 'best', verdict: ['deal', 'unchecked'], page_size: 25 } },
-      })).data!,
-  })
-}
-
-function CarRow({ car }: { car: CarSummary }) {
-  return (
-    <tr>
-      <td><Link to={`/cars/${car.source}/${car.id}`}>{car.title ?? `${car.make} ${car.model}`}</Link></td>
-      <td className="num">{car.year}</td>
-      <td className="num">{km(car.mileage_km)}</td>
-      <td className="num">{eur(car.price)}</td>
-      <td className="num">{eur(car.lo)}</td>
-      <td className="num">{pct(car.vs_low_pct)}</td>
-      <td><span className={`verdict v-${(car.verdict ?? 'none').replaceAll(' ', '-')}`}>{car.verdict ?? ''}</span></td>
-    </tr>
-  )
-}
 
 export default function DealsPage() {
   usePageTitle('Deals')
-  const cars = useBestCars()
+  const [params, setParams] = useSearchParams()
+  const filters = readFilters(params)
+  const isAdmin = useMe().data?.role === 'admin'
+  const facets = useFacets()
+  const cars = useCars(toQuery(filters, isAdmin))
+  const [showFilters, setShowFilters] = useState(false)
+
+  // any filter change starts again from page 1
+  const change = useCallback((next: Partial<Filters>) => {
+    setParams((current) => writeFilters({ ...readFilters(current), page: 1, ...next }))
+  }, [setParams])
+  const goToPage = (page: number) => {
+    change({ page })
+    window.scrollTo({ top: 0 })
+  }
+
+  const active = activeCount(filters)
   return (
-    <>
-      <div className="page-head">
-        <h1>Deals</h1>
-        <a className="button subtle" href="/report"><ExternalIcon />Full report with filters</a>
-      </div>
-      {cars.isPending && <p className="muted" aria-busy="true">Loading…</p>}
-      {cars.isError && <p className="error">{cars.error.message}</p>}
-      {cars.data && !cars.data.report_built && (
-        <p className="notice">No prices yet: the report needs to be rebuilt once with this version
-          (the nightly job or <b>Update database</b> does it).</p>
-      )}
-      {cars.data?.report_built && (
-        <>
-          <p className="muted">
-            {int(cars.data.total)} candidates under the low end of their usual price, best first.
-          </p>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Car</th><th className="num">Year</th><th className="num">Mileage</th>
-                  <th className="num">Price</th><th className="num">Usual low</th>
-                  <th className="num">vs low</th><th>Verdict</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cars.data.items.map((car) => <CarRow key={`${car.source}:${car.id}`} car={car} />)}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </>
+    <div className="explorer">
+      <aside className={`explorer-filters ${showFilters ? 'open' : ''}`}>
+        <FilterPanel filters={filters} facets={facets.data} isAdmin={isAdmin} onChange={change} />
+      </aside>
+
+      <section className="explorer-results" aria-live="polite" aria-busy={cars.isFetching}>
+        <div className="results-head">
+          <h1>Deals</h1>
+          <button type="button" className="filters-toggle" aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}>
+            Filters{active > 0 && ` (${active})`}
+          </button>
+          <label className="sort">
+            <span className="muted">Sort</span>
+            <select value={filters.sort} onChange={(e) => change({ sort: e.target.value as Filters['sort'] })}>
+              {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {cars.isPending && <p className="muted">Loading…</p>}
+        {cars.isError && <p className="error">{cars.error.message}</p>}
+        {cars.data && !cars.data.report_built && (
+          <p className="notice">No prices yet: the cars need to be priced once with this version
+            (the nightly job or <b>Update database</b> does it).</p>
+        )}
+        {cars.data?.report_built && (
+          <>
+            <p className="muted count-line">
+              {int(cars.data.total)} {cars.data.total === 1 ? 'car' : 'cars'}
+              {cars.isFetching && !cars.isPending && ' · updating…'}
+            </p>
+            {cars.data.items.length > 0
+              ? <CarList cars={cars.data.items} showLabels={isAdmin} />
+              : (
+                <p className="notice">
+                  No cars match these filters.
+                  {/* When the scrapers have paused for a while, every car is
+                      "not seen lately", which the default view hides. */}
+                  {!filters.includeStale && (
+                    <> Cars no scrape has seen lately are hidden.{' '}
+                      <button type="button" className="link" onClick={() => change({ includeStale: true })}>
+                        Show them
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+            <Pager page={filters.page} pageSize={PAGE_SIZE} total={cars.data.total} onPage={goToPage} />
+          </>
+        )}
+      </section>
+    </div>
   )
 }

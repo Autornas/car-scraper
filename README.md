@@ -6,34 +6,37 @@ bargains apart from damaged or problem cars.
 
 ## Quick start
 
-1. **Install** (once, from the project root in PowerShell):
+1. **Install** (once, from the project root in PowerShell). The website needs
+   [Node.js](https://nodejs.org) 20 or newer as well as Python:
 
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    python -m pip install -r requirements.txt
+   cd frontend; npm install; npm run build; cd ..
    ```
 
-2. **Start the web interface:**
+2. **Start the website:**
 
    ```powershell
    .\.venv\Scripts\python.exe scripts\scraper_dashboard.py
    ```
 
+   It opens the control page, <http://127.0.0.1:8765/admin>, in your browser
+   and starts the watcher (a scan every 3 minutes). Keep the terminal open;
+   Ctrl+C stops everything. Add `--no-watcher` to start the site without the
+   watcher.
 
-   It opens <http://127.0.0.1:8765/admin> in your browser and starts the
-   watcher (a scan every 3 minutes). Keep the terminal open; Ctrl+C stops everything.
-   Add `--no-watcher` to start the site without the watcher.
+3. **Fill the database and price the cars.** On the first run the database
+   is empty. On the **Control** page press **Update database** (or run
+   `python scripts\update.py` in a second terminal). It scrapes both sites at
+   the same time, flags damaged cars, fits the price model, reads the best
+   candidates' ads and prices every car. A full first pass takes several
+   nights because both sites rate-limit long runs; press it again, or let the
+   nightly job (see "Nightly refresh") carry on where it stopped.
 
-3. **Fill the database and build the report.** On the first run the database
-   is empty. In the dashboard's **Control** section press **Update database**
-   (or run `python scripts\update.py` in a second terminal). It scrapes both
-   sites at the same time, flags damaged cars, fits the price model, reads the
-   best candidates' ads and writes the deals report. A full first pass takes
-   several nights because both sites rate-limit long runs; press it again, or
-   let the nightly job (see "Nightly refresh") carry on where it stopped.
-
-4. **Browse.** Open **Deals & prices** for the report.
+4. **Browse.** **Deals** lists every priced car with filters; **Market** has
+   the figures and charts.
 
 5. **Optional:** schedule the nightly refresh and set up Telegram alerts
    (both described below).
@@ -43,7 +46,7 @@ bargains apart from damaged or problem cars.
 ```
 autoplius.lt ─┐                          ┌─ watcher (every 3 min): new ads, priced at once
               ├─ collectors ─ database ──┼─ nightly job: re-scrape stale models, damage sweep, rebuild
-autogidas.lt ─┘   (scripts/     (data/   └─ report + price model ─ website (/admin, /)
+autogidas.lt ─┘   (scripts/     (data/   └─ prices + price model ─ REST API ─ React website
                   collectors/)  autoplius.db)
 ```
 
@@ -63,13 +66,13 @@ autogidas.lt ─┘   (scripts/     (data/   └─ report + price model ─ web
 5. **Judge.** Each candidate gets a verdict: *deal*, *unchecked*, *damaged*,
    *problem* or *not a real price*. Ads of the best unchecked candidates are
    read for problem words. You can correct any verdict with a label, and the
-   report tracks how often you agreed.
-6. **Show.** The website serves the report and the control dashboard. Admins
-   (you) start/stop tasks, edit the model list and label cars at `/admin`;
-   viewers get a read-only copy of the deals at `/`. Telegram can message you
-   about new deals.
+   site tracks how often you agreed.
+6. **Show.** The website (React, on a REST API) has the deals explorer, a
+   page per car and the market figures for everyone signed in. Admins (you)
+   also get the control page, labelling, the watchlist and the model list.
+   Telegram can message you about new deals.
 7. **Repeat.** The nightly job keeps the data fresh without long bursts of
-   requests, and the report rebuilds automatically when the database changes.
+   requests, and prices every car again when it is done.
 
 Where things live:
 
@@ -80,8 +83,8 @@ Where things live:
 | `data/price_model/` | the saved price model the watcher uses |
 | `data/secrets.toml` | Telegram token (kept out of git) |
 | `data/logs/` | nightly job logs |
-| `reports/` | the generated report |
-| `scripts/` | the tools; `scripts/collectors/` per-site code, `scripts/web/` the website |
+| `scripts/` | the tools; `scripts/collectors/` per-site code, `scripts/web/` the website's server and REST API |
+| `frontend/` | the website itself (React + TypeScript), built into `frontend/dist` |
 
 ## Project plan
 
@@ -95,13 +98,13 @@ and the site details behind it, is in [ROADMAP.md](ROADMAP.md).
 - **Done:** Autoplius full scraper with price history; card details (kW,
   gearbox, body, town, dealer); damage detection (site filter, ad page,
   problem words); description reading for top candidates only; pooled
-  LightGBM price model with p10–p90 ranges; report; local dashboard;
+  LightGBM price model with p10–p90 ranges;
   gap-free 3-minute watcher that prices new ads and checks cheap ones; full
   make/model catalogue with id-based searches; site-wide damage sweep;
   multi-site database and shared collector code; autogidas.lt collector
   (full scrape per make, damage sweep, watcher, ad pages); same-car matching
-  across sites; verdicts and your labels; FastAPI website with admin and
-  viewer roles, audit log and Telegram alerts.
+  across sites; verdicts and your labels; a React + TypeScript website on a
+  REST API with admin and viewer roles, audit log and Telegram alerts.
 - **In progress:** the first full pass over both sites. Both sites
   rate-limit long runs, so the nightly job finishes it a few hundred models a
   night.
@@ -123,18 +126,16 @@ and the site details behind it, is in [ROADMAP.md](ROADMAP.md).
 - [x] **5. Combine sites:** the same car on both sites is matched, counted
   once, and shown as one row with a link to the other listing.
 - [x] **6. Verdicts:** deal / unchecked / damaged / problem / not a real
-  price on every cheap car, your own labels from the report and dashboard,
+  price on every cheap car, your own labels from the website,
   agreement and sold-speed per verdict.
 - [x] **7. Web server:** FastAPI site with admin and viewer roles, Cloudflare
   Access sign-in, watcher alongside tasks, audit log, Telegram alerts.
 - [ ] **8. Go live:** Cloudflare Tunnel + Access, Windows service, backups,
   monitoring.
-- [ ] **9. React web app:** a React + TypeScript frontend on a REST API,
-  replacing the server-built pages. Done: the frontend project, price results
-  saved to the database, the `/api/v1` REST API, the app shell (pages,
-  navigation, menu, theme) at `/app`. Next: deals explorer, admin control and
-  labelling, then switching `/` over. See
-  "Web app (React + REST API)" below.
+- [x] **9. React web app:** a React + TypeScript website on a REST API
+  replaced the server-built pages and the 38 MB HTML report: deals explorer,
+  car pages, market charts, control page, labelling, watchlist and model
+  list. See "Website" below.
 
 ## Configuration
 
@@ -176,15 +177,17 @@ says `No module named pytest`, the development requirements are missing.
 ## Tools
 
 - `scripts/update.py` is the whole routine in one run: every site scraped at
-  the same time, damage sweep, report, the best candidates' ads read, report
-  again. The dashboard's **Update database** button and the nightly job run it.
+  the same time, damage sweep, pricing, the best candidates' ads read, pricing
+  again. The control page's **Update database** button and the nightly job run it.
 - `scripts/scrape.py` builds and refreshes the database, site by site:
   catalogue sync, model-by-model scrape, damage sweep, ad pages, coverage.
 - `scripts/watch.py` catches every new ad within minutes and writes it
   straight into the database (see "New-listing watcher").
-- `scripts/autoplius_stats.py` reads the database and writes
-  `reports/report.html` and the saved price model.
-- `scripts/scraper_dashboard.py` is the local web interface for all of it.
+- `scripts/autoplius_stats.py` prices every car (the "report build"): it
+  fits the price model, saves it for the watcher, and saves each car's
+  expected price, range and verdict to the `priced_cars` table the website
+  reads.
+- `scripts/scraper_dashboard.py` starts the website for all of it.
 - `scripts/nightly.py` is the unattended nightly refresh.
 
 Both scrapers run per site (`--site autoplius`; by default every site enabled
@@ -211,7 +214,7 @@ for a site's own names that need mapping by hand.
 ### Verdicts and your labels
 
 Every car priced under what the model expects gets one verdict
-(`scripts/collectors/verdicts.py`, the same rules in the report and the
+(`scripts/collectors/verdicts.py`, the same rules on the website and the
 watcher):
 
 | Verdict | Meaning |
@@ -222,13 +225,13 @@ watcher):
 | **problem** | problem words in the seller's text (not running, no TA, export, parts, lease transfer) |
 | **not a real price** | under 30% of expected, or under 50% and far outside its group: lease figure, deposit, typo, parts car |
 
-The Deals tab filters by verdict; the default hides damaged, problem and
-fake prices. Labels are optional: nothing needs your verdict. If you want to
-correct one, open a car in the report and mark it **real deal**, **damaged**
-or **fake price**. Labels are kept in the `labels` table, override the
-verdict in the list, and the **Verdicts & sold speed** tab shows how often you
-agreed with each verdict and how fast each verdict's cars disappear. Saving
-labels works when the report is opened from the dashboard.
+The Deals page filters by verdict; by default it shows deal and unchecked
+cars. Labels are optional: nothing needs your verdict. If you want to correct
+one, open a car and mark it **real deal**, **damaged** or **fake price**, or
+work through the **Labelling** page, which shows the best unlabelled
+candidates one at a time (keys D, X, F, S to skip). Labels are kept in the
+`labels` table; Labelling shows how often you agreed with each verdict, and
+Market how fast each verdict's cars disappear. Only admins see labels.
 
 **New deals are checked against similar cars.** The price model alone called
 cars cheap that cost more than their neighbours, mostly for models it has seen
@@ -248,7 +251,7 @@ are in `[watcher]` in `config.toml`.
 
 **Current cars only.** Sold cars, and cars no scrape has seen for over
 `report.stale_days` (10) days, are hidden from the Deals list unless you tick
-*Include cars not seen recently*, and the nightly job doesn't spend ad reads
+*Cars not seen lately* or *Cars that left the sites*, and the nightly job doesn't spend ad reads
 on them. An ad page that answers "not found" marks its car as sold.
 
 By definition about 10% of cars sit under their p10, so "unchecked" is
@@ -267,7 +270,7 @@ it's a round number), town, kW, engine, price and dealer; a different town or
 a price more than 35% apart counts against. Each listing joins at most one
 pair, best first.
 
-- **Report:** one row per car. The cheaper listing is shown, with an
+- **Website:** one row per car. The cheaper listing is shown, with an
   "also on autogidas €12,900" link to the other; the hidden one stays out of
   the group medians and the price model's training.
 - **Watcher:** a new deal is checked against the other site, and the
@@ -307,7 +310,15 @@ CAPTCHA after ~350 models. A "too many requests" answer is now waited out
 (30 s, 90 s, 240 s, or the site's own `Retry-After`) before the run gives up,
 and a challenge page is never mistaken for an empty model.
 
-## Website and control dashboard
+## Website
+
+The website is a React + TypeScript app (`frontend/`) on a REST API
+(`scripts/web/api.py`). The Python server serves both. Build the app once,
+and again after each update (the auto-update task below does that for you):
+
+```powershell
+cd frontend; npm install; npm run build
+```
 
 From the project root in PowerShell, start the site:
 
@@ -321,9 +332,16 @@ stops the site, the watcher and any running task.
 
 | Page | Who | What |
 |---|---|---|
-| `/` | everyone signed in | the deals report, viewer copy |
-| `/admin` | admins | the control dashboard (below) |
-| `/report` | everyone | admins get the full report, viewers the viewer copy |
+| `/` | everyone signed in | **Deals**: every priced car, filtered, sorted and paged on the server. The filters live in the address, so a search can be bookmarked or shared; on phones the list turns into cards. |
+| `/cars/<site>/<id>` | everyone | one car: its price against the usual range for cars like it, asking price over time, why it got its verdict, the seller's text, the similar cars it is compared with, and (admins) your label |
+| `/market` | everyone | the report's figures, asking price by model year for any make and model, the biggest price cuts, and the verdicts with how fast their cars sell |
+| `/admin` | admins | **Control**: tasks, live output, watcher health, new deals, database and backups (below) |
+| `/admin/labels` | admins | **Labelling**: the best unlabelled candidates one at a time, and how often the verdicts were right |
+| `/admin/watchlist` | admins | which new deals you hear about (below) |
+| `/admin/models` | admins | which models the scraper covers (below) |
+
+The old addresses still work: `/report` and anything under `/app/` lead to
+their new place.
 
 **Sign-in** (`[web]` in `config.toml`):
 
@@ -354,29 +372,36 @@ Remote Desktop):
    `https://<pc>.<tailnet>.ts.net`. Open `/admin` there from any of your devices.
 
 **Auto-update from GitHub** (run the PC like a server): push your changes, and
-within five minutes this PC pulls them and restarts the site if code changed.
+within five minutes this PC pulls them, rebuilds the website if `frontend/`
+changed, and restarts the site if Python code changed.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install_autoupdate_task.ps1
 ```
 
 It only fast-forwards, skips if tracked files have local edits, rolls back if
-the new version doesn't start, and logs to `data\logs\autoupdate.log`. A restart
+the new version doesn't start or the website doesn't build, and logs to
+`data\logs\autoupdate.log`. The website is built next to the live one and
+swapped in only when the build worked, so a failed build never takes the site
+down. Building needs Node.js on this PC. A restart
 stops a running scrape (the watcher restarts itself). Remove it with `-Remove`.
 Keep PC-specific settings in `config.local.toml`, not `config.toml`.
 
 Don't use `tailscale funnel`: it makes the site public, and the site would
 refuse everyone anyway, because funnel requests carry no login.
 
-**Viewers** get a copy of the report with your labels removed (and sellers'
-descriptions too if `viewer_descriptions = false`), served compressed (~2 MB).
-They can't open `/admin` or call any admin API: the server checks the role
-on every request, whatever the page shows.
+**Viewers** get the deals, car pages and market figures, but never your
+labels (the API leaves them out of every answer), and no sellers'
+descriptions if `viewer_descriptions = false`. They can't use any admin
+endpoint: the server checks the role on every request, whatever the page
+shows. A page of 50 cars is about 28 KB, where the old report sent all of
+them (38 MB) to every visitor.
 
-**Changes** (start/stop, labels, model list) must be JSON sent from the
-site's own pages (Origin = Host), and are written to an audit log shown on
-the Control page. Every answer carries a strict Content-Security-Policy and
-the usual security headers.
+**Changes** (start/stop, labels, model list, watchlist, your theme) must be
+JSON sent from the site's own pages (Origin = Host), and admin changes are
+written to an audit log shown on the Control page. Every answer carries a
+strict Content-Security-Policy (no inline scripts, no framing) and the usual
+security headers.
 
 **Telegram alerts** (optional): create a bot with @BotFather, then put its
 token and your chat id in `data/secrets.toml` (kept out of git):
@@ -390,37 +415,39 @@ chat_id = "123456789"
 The watcher then messages you for every new car it rates **deal** and when a
 site's watcher fails 3 scans in a row (`[alerts]` in `config.toml`).
 
-The control dashboard at `/admin` has three sections:
+The admin pages:
 
-- **Control**: database numbers (listings, models, damage coverage, new ads
-  in 24 h, report age), two scrapers, the **New deals** list and the live
-  output.
+- **Control** (`/admin`, refreshed every 2 seconds): database numbers
+  (listings, models, damage coverage, new ads in 24 h, when the cars were last
+  priced), backups, the scrapers, the **New deals** list and the live output.
   - **New-listing watcher**: on by default, with one health line per site.
   - **Update database**: one button for everything else. It scrapes what is
-    due on both sites at the same time, runs each site's damage sweep, rebuilds
-    the report, reads the best candidates' ads and rebuilds again.
-  - **More** holds the rarely needed ones: full re-scrape, rebuild the report
-    only, and the log of recent actions.
-  - **Output** has one pane per site, side by side, for the update and for the
+    due on both sites at the same time, runs each site's damage sweep, prices
+    every car, reads the best candidates' ads and prices them again.
+  - **Full re-scrape** and **Rebuild report only** (prices every car again
+    without scraping) are the rarely needed ones; **Recent actions** is the
+    audit log.
+  - **Output** has one pane per site, side by side, for the tasks and for the
     watcher. Every line a scraper prints is tagged with its site, so a refusal
     is shown in the pane of the site that sent it, and each pane's header says
     whether that site is answering or what the problem was ("HTTP 403 — a
     Cloudflare browser challenge", "rate limit: too many requests").
 
-  Only one task runs at a time; the running task shows in the top bar with a
-  Stop button from any section.
-- **Deals & prices**: the report, filling the window. Header, tabs and filters
-  stay put and each table scrolls inside its own box, so nothing needs
-  scrolling sideways. Click a car row for its details and seller description.
-  Groups show their cars next to them (stacked on narrower screens). The
-  report is rebuilt automatically if the database changed; **Reload report**
-  picks up new data.
-- **Models**: which of the site's models the database scraper covers. It
-  starts as every make and model on Autoplius; remove a `make/model` line to
-  switch that model off (its saved listings stay), add it back to switch it
-  on. Only names from the site's catalogue are accepted.
+  Only one task runs at a time; the top of the page says what is running.
+- **Labelling** (`/admin/labels`): the unlabelled candidates furthest under
+  their usual price, one at a time, with the ad's text and price range. D
+  real deal, X damaged, F fake price, S skip. Below it, how often your labels
+  agreed with each verdict.
+- **Watchlist** (`/admin/watchlist`): which new deals you hear about. Cars
+  that fit get a ★ in New deals (with a **Watchlist only** filter there), and
+  Telegram alerts are sent only for them. Leave it empty to hear about every
+  confirmed deal.
+- **Models** (`/admin/models`): which of the site's models the database
+  scraper covers. It starts as every make and model on Autoplius; remove a
+  `make/model` line to switch that model off (its saved listings stay), add it
+  back to switch it on. Only names from the site's catalogue are accepted.
 
-The dashboard displays a dismissible pop-up if a scraper reports common access
+The control page shows a dismissible message if a scraper reports common access
 or runtime errors, exits unsuccessfully, or if the watcher stops unexpectedly.
 The watcher runs in its own slot, alongside one task at a time; the output
 panel switches between the task and the watcher. Normal completion of a task
@@ -476,10 +503,10 @@ hours. Models with no ads are still re-checked only every `empty_max_age_days`.
 scrape no longer finds is stamped with the date it went (`removed_at`), and the
 log says how many went since the last run. Nothing is deleted: the car keeps
 the last price it was asking, which is the closest thing to what it sold for.
-A listing that shows up again is un-stamped. In the report, removed cars still
-count in the price model, the group medians and "Similar cars"; a car's details
-also show **Similar cars sold** (how many, and their typical last price). Once
-5 or more similar cars have sold, **sells for ≈** is their median last price;
+A listing that shows up again is un-stamped. On the website, removed cars still
+count in the price model, the group medians and "Similar cars"; a car's page
+also says how many similar cars have left the sites and their typical last
+price. Once 5 or more similar cars have sold, its **likely sale price** is their median last price;
 until then it is the usual price times the ratio all sold cars went at.
 (`scrape.py --prune-gone` would delete them: don't run it if you want those prices.)
 
@@ -500,7 +527,7 @@ best-looking candidates instead:
 ```powershell
 .\.venv\Scripts\python.exe scripts\autoplius_stats.py
 .\.venv\Scripts\python.exe scripts\scrape.py --backfill-descriptions --ids-file data\candidates.txt
-.\.venv\Scripts\python.exe scripts\autoplius_stats.py --open
+.\.venv\Scripts\python.exe scripts\autoplius_stats.py
 ```
 
 `autoplius_stats.py` writes `data/candidates.txt`: the cheapest unflagged,
@@ -509,36 +536,18 @@ default 300). Fetching an ad also reads its parameter table (kW, gearbox,
 body, declared defect, first-registration country). Use `--all-descriptions`
 on a scrape to restore the old fetch-everything behaviour.
 
-## Web app (React + REST API)
-
-The new website is being built next to the current one, which keeps working
-until the new one replaces it.
+## Working on the website
 
 - **REST API** (`scripts/web/api.py`, under `/api/v1`): cars with filters,
   sorting and paging, one car's details (price history, group, similar cars),
-  filter values, report figures, labels, and the admin controls. Same sign-in,
-  roles, same-site rule and audit log as the rest of the site. The list of
-  endpoints is at the top of the file.
-- **Where the cars come from:** each report build (`autoplius_stats.py`) also
-  saves its results to the `priced_cars` table (`scripts/collectors/priced.py`).
-  Until the report has been rebuilt once with this version, the API's car
-  list is empty.
+  filter values, market figures, labels, and the admin controls. Every
+  answer is a Pydantic model; the list of endpoints is at the top of the file.
+- **Where the cars come from:** each report build (`autoplius_stats.py`)
+  saves its results to the `priced_cars` table (`scripts/collectors/priced.py`),
+  one row per car, with an index per sort order so a page of cars takes a few
+  milliseconds. Until the first build the site's car lists are empty.
 - **Frontend** (`frontend/`): React + TypeScript (Vite), TanStack Query,
-  React Router, TanStack Table, Recharts. Needs Node.js 20 or newer.
-- **Where it is served:** the dashboard serves the built app at
-  <http://127.0.0.1:8765/app/>, to the same signed-in users as the rest of the
-  site. Build it once (and again after each update):
-
-  ```powershell
-  cd frontend; npm install; npm run build
-  ```
-
-  | Page | Who | What |
-  |---|---|---|
-  | `/app/` | everyone | Deals: the best-priced candidates (the full explorer comes next) |
-  | `/app/market` | everyone | Market: the report's figures and verdicts |
-  | `/app/cars/<site>/<id>` | everyone | one car (comes with the explorer) |
-  | `/app/admin`, `/app/admin/labels`, `/app/admin/models` | admins | the admin area (for now they link to the old control page) |
+  React Router and Recharts. The pages are in `frontend/src/pages/`.
 
 Develop it with two terminals:
 
@@ -550,8 +559,8 @@ Develop it with two terminals:
 cd frontend; npm install; npm run dev
 ```
 
-and open <http://localhost:5173/app/>. Vite reloads the page on every save
-and passes `/api` calls to the Python server.
+and open <http://localhost:5173/>. Vite reloads the page on every save and
+passes `/api` calls to the Python server.
 
 **After changing `web/api.py`**, refresh the TypeScript types so the
 frontend sees the change (a test fails until you do):
@@ -618,11 +627,11 @@ from that window that is not in the database. Settings live in the
 `[watcher]` section of `config.toml`. To launch the dashboard without starting
 the watcher, add `--no-watcher`.
 
-Build the database and report with:
+Build the database and price the cars with:
 
 ```powershell
 python scripts/scrape.py               # everything due (first run: all ~3,200 models)
-python scripts/autoplius_stats.py --open
+python scripts/autoplius_stats.py
 ```
 
 Use `--help` on any tool for its options. Output paths can be changed with the

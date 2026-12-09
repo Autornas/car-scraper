@@ -1,7 +1,6 @@
 """Verdicts, your labels, and the report build end to end."""
 
 import json
-import re
 import sqlite3
 import subprocess
 import sys
@@ -11,6 +10,7 @@ import pytest
 
 import autoplius_stats as st
 import web.admin as dash
+from collectors import priced
 from collectors import watch as w
 from collectors.store import Store
 from collectors.verdicts import classify, label_agrees, load_labels, set_label
@@ -152,26 +152,26 @@ def test_report_build_end_to_end(tmp_path):
     store.conn.commit()
     store.close()
 
-    out = tmp_path / "report.html"
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "autoplius_stats.py"), "--db", str(db),
-         "-o", str(out), "--candidates-file", str(tmp_path / "cand.txt"), "--no-pooled",
-         "--min-n", "3"],
+         "--candidates-file", str(tmp_path / "cand.txt"), "--no-pooled", "--min-n", "3"],
         capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert result.returncode == 0, result.stderr
     assert "1 cars are listed on two sites" in result.stdout
 
-    data = json.loads(re.search(r"const DATA = (\{.*?\});\n", out.read_text(encoding="utf-8"),
-                                re.S).group(1).replace("<\\/", "</"))
-    cols = {k: i for i, k in enumerate(data["cols"])}
-    assert {"verdict", "label", "aid", "src", "also"} <= set(cols)
-    assert data["meta"]["duplicates"] == 1 and len(data["cars"]) == 61   # 62 listings, 1 merged
-    labelled = [c for c in data["cars"] if c[cols["label"]]]
-    assert [(c[cols["src"]], c[cols["aid"]], c[cols["label"]]) for c in labelled] == \
-        [("autoplius", "3", "deal")]
-    assert sum(r["labelled"] for r in data["meta"]["verdicts"]) == 1
-    stale = {c[cols["aid"]]: (c[cols["stale"]], c[cols["seen"]]) for c in data["cars"]}
-    assert stale["5"] == (1, "2026-09-01") and stale["6"][0] == 0
-    assert data["meta"]["stale"] == 1
+    # the results the website reads: one row per car, the cross-site twin merged
+    con = sqlite3.connect(db)
+    con.row_factory = sqlite3.Row
+    try:
+        cars = {(r["source"], r["id"]): r for r in con.execute("SELECT * FROM priced_cars")}
+        meta = priced.load_json(con, priced.META_KEY)
+    finally:
+        con.close()
+    assert meta["duplicates"] == 1 and len(cars) == 61               # 62 listings, 1 merged
+    assert ("autogidas", "g1") not in cars                           # shown once, as autoplius:0
+    assert json.loads(cars[("autoplius", "0")]["also"])[0]["source"] == "autogidas"
+    assert sum(r["labelled"] for r in meta["verdicts"]) == 1         # your label counted
+    assert (cars[("autoplius", "5")]["stale"], cars[("autoplius", "5")]["last_seen"]) == (1, "2026-09-01")
+    assert cars[("autoplius", "6")]["stale"] == 0 and meta["stale"] == 1
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT COUNT(*) FROM duplicates").fetchone()[0] == 1

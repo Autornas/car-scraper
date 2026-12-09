@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-scraper_dashboard.py — start the website (web/app.py).
+scraper_dashboard.py — start the website (web/app.py): the React app built
+into frontend/dist and its REST API. Build the app first (and after each
+update; the auto-update task does it for you):
+
+    cd frontend; npm install; npm run build
 
     python scripts/scraper_dashboard.py               # http://127.0.0.1:8765/
     python scripts/scraper_dashboard.py --no-watcher  # don't start the watcher
@@ -19,7 +23,7 @@ import webbrowser
 import uvicorn
 
 from settings import SETTINGS
-from web.app import create_app
+from web.app import FRONTEND_DIST, create_app
 
 
 def is_loopback(host):
@@ -54,6 +58,9 @@ def main():
 
     url = f"http://{args.host}:{args.port}/admin"
     print(f"Dashboard: {url}   (sign-in mode: {web['auth']})", flush=True)
+    if not (FRONTEND_DIST / "index.html").is_file():
+        print("The website hasn't been built yet, so its pages will say so. Build it once:")
+        print("    cd frontend; npm install; npm run build", flush=True)
     if not args.no_browser:
         webbrowser.open(url)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

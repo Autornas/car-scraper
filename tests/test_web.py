@@ -1,4 +1,5 @@
-"""The website: sign-in, roles, and what a viewer can never do."""
+"""The website: sign-in modes, roles and security headers. What each
+role may do through the REST API is in test_api.py."""
 
 import time
 
@@ -7,7 +8,6 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-import autoplius_stats as st
 import scraper_dashboard as launcher
 from collectors import alerts
 from collectors.store import Store
@@ -69,15 +69,10 @@ WEB = {"host": "127.0.0.1", "port": 8765, "auth": "cloudflare", "team_domain": T
 
 @pytest.fixture
 def site(tmp_path, monkeypatch):
-    """The app in cloudflare mode, over a scratch database and report files."""
+    """The app in cloudflare mode, over a scratch database."""
     db = tmp_path / "t.db"
     Store(db).close()
-    full, public = tmp_path / "report.html", tmp_path / "report_public.html"
-    full.write_text("<html><body>FULL report with labels</body></html>", encoding="utf-8")
-    public.write_text("<html><body>viewer report</body></html>", encoding="utf-8")
     monkeypatch.setattr(admin, "DB_PATH", db)
-    monkeypatch.setattr(admin, "REPORT_PATH", full)
-    monkeypatch.setattr(admin, "PUBLIC_REPORT_PATH", public)
     managers = {"jobs": FakeManager(), "watcher": FakeManager()}
     app = create_app({"web": WEB}, Authenticator(WEB, keys=Keys()), managers)
     client = TestClient(app, base_url=SITE)
@@ -88,12 +83,7 @@ def as_user(email, **kw):
     return {"Cf-Access-Jwt-Assertion": token(email, **kw)}
 
 
-def post(client, payload, email=ADMIN, origin=SITE, content_type="application/json"):
-    headers = {**as_user(email), "Content-Type": content_type}
-    if origin:
-        headers["Origin"] = origin
-    import json
-    return client.post("/api/action", content=json.dumps(payload), headers=headers)
+ME = "/api/v1/me"
 
 
 # --------------------------------------------------------------------------- #
@@ -101,8 +91,9 @@ def post(client, payload, email=ADMIN, origin=SITE, content_type="application/js
 # --------------------------------------------------------------------------- #
 def test_no_token_no_entry(site):
     client, _ = site
-    for path in ("/", "/report", "/admin", "/api/me", "/api/status"):
-        assert client.get(path).status_code == 401
+    for path in ("/", "/admin", "/cars/autoplius/1", "/assets/x.js", ME, "/api/v1/cars",
+                 "/api/v1/admin/status", "/report", "/app/"):
+        assert client.get(path).status_code == 401, path
 
 
 @pytest.mark.parametrize("bad", [
@@ -114,212 +105,50 @@ def test_no_token_no_entry(site):
 ])
 def test_bad_tokens_are_refused(site, bad):
     client, _ = site
-    assert client.get("/api/me", headers=as_user(ADMIN, **bad)).status_code == 401
+    assert client.get(ME, headers=as_user(ADMIN, **bad)).status_code == 401
 
 
 def test_a_plain_email_header_is_not_a_login(site):
     client, _ = site
-    r = client.get("/api/me", headers={"Cf-Access-Authenticated-User-Email": ADMIN})
+    r = client.get(ME, headers={"Cf-Access-Authenticated-User-Email": ADMIN})
     assert r.status_code == 401
 
 
 def test_valid_login_but_not_on_the_list(site):
     client, _ = site
-    assert client.get("/api/me", headers=as_user(STRANGER)).status_code == 403
+    assert client.get(ME, headers=as_user(STRANGER)).status_code == 403
 
 
 def test_roles(site):
     client, _ = site
-    assert client.get("/api/me", headers=as_user(ADMIN)).json() == {
-        "email": ADMIN, "role": "admin", "auth": "cloudflare"}
-    assert client.get("/api/me", headers=as_user(VIEWER.upper())).json()["role"] == "viewer"
+    me = client.get(ME, headers=as_user(ADMIN)).json()
+    assert (me["email"], me["role"], me["auth"]) == (ADMIN, "admin", "cloudflare")
+    assert client.get(ME, headers=as_user(VIEWER.upper())).json()["role"] == "viewer"
 
 
 def test_the_cloudflare_cookie_works_too(site):
     client, _ = site
     client.cookies.set("CF_Authorization", token(VIEWER))
-    assert client.get("/api/me").json()["role"] == "viewer"
-
-
-# --------------------------------------------------------------------------- #
-# what a viewer gets, and can never do
-# --------------------------------------------------------------------------- #
-def test_viewer_gets_the_viewer_report_only(site):
-    client, _ = site
-    for path in ("/", "/report"):
-        r = client.get(path, headers=as_user(VIEWER))
-        assert r.status_code == 200 and "viewer report" in r.text and "FULL" not in r.text
-
-
-def test_admin_gets_the_full_report(site):
-    client, _ = site
-    assert "FULL report" in client.get("/report", headers=as_user(ADMIN)).text
-    home = client.get("/", headers=as_user(ADMIN)).text
-    assert "viewer report" in home and 'href="/admin"' in home
-
-
-def test_everyone_gets_the_menu_but_only_admins_get_admin_links(site):
-    client, _ = site
-    viewer = client.get("/", headers=as_user(VIEWER)).text
-    assert 'id="umBtn"' in viewer and "Profile" in viewer and "Settings" in viewer
-    assert 'href="/admin' not in viewer and "Telegram" not in viewer
-    assert "Viewer" in viewer and VIEWER in viewer
-    admin_home = client.get("/", headers=as_user(ADMIN)).text
-    assert 'href="/admin"' in admin_home and 'href="/admin#models"' in admin_home
-    page = client.get("/admin", headers=as_user(ADMIN)).text
-    assert 'id="umBtn"' in page and 'href="/"' in page
-    assert "<!--usermenu-->" not in page and "<!--userhead-->" not in page
-    # the menu sits in the page once, and never inside the control page's report frame
-    assert page.count('id="umBtn"') == 1
-    embedded = client.get("/report?embed=1", headers=as_user(ADMIN)).text
-    assert "FULL report" in embedded and 'id="umBtn"' not in embedded
-
-
-def test_menu_and_embed_copies_are_cached_separately(site):
-    client, _ = site
-    menu = client.get("/report", headers=as_user(ADMIN)).headers["etag"]
-    embed = client.get("/report?embed=1", headers=as_user(ADMIN)).headers["etag"]
-    viewer = client.get("/report", headers=as_user(VIEWER)).headers["etag"]
-    assert len({menu, embed, viewer}) == 3
-
-
-def prefs_post(client, payload, email, origin=SITE):
-    import json
-    headers = {**as_user(email), "Content-Type": "application/json"}
-    if origin:
-        headers["Origin"] = origin
-    return client.post("/api/prefs", content=json.dumps(payload), headers=headers)
-
-
-def test_everyone_keeps_their_own_settings(site):
-    client, _ = site
-    assert client.get("/api/prefs", headers=as_user(VIEWER)).json() == {
-        "theme": "auto", "start_view": "control"}
-    r = prefs_post(client, {"theme": "dark"}, VIEWER)
-    assert r.status_code == 200 and r.json()["prefs"]["theme"] == "dark"
-    assert prefs_post(client, {"start_view": "watchlist"}, ADMIN).status_code == 200
-    assert client.get("/api/prefs", headers=as_user(VIEWER)).json()["theme"] == "dark"
-    assert client.get("/api/prefs", headers=as_user(ADMIN)).json() == {
-        "theme": "auto", "start_view": "watchlist"}
-    # saving one setting keeps the others
-    prefs_post(client, {"theme": "light"}, ADMIN)
-    assert client.get("/api/prefs", headers=as_user(ADMIN)).json() == {
-        "theme": "light", "start_view": "watchlist"}
-    # personal settings are not audited actions
-    assert admin.recent_audit() == []
-
-
-@pytest.mark.parametrize("payload", [
-    {"theme": "purple"}, {"start_view": "models"}, {"role": "admin"}, {"theme": ["dark"]}, {},
-])
-def test_settings_refuse_unknown_keys_and_values(site, payload):
-    client, _ = site
-    assert prefs_post(client, payload, VIEWER).status_code == 400
-    assert client.get("/api/prefs", headers=as_user(VIEWER)).json()["theme"] == "auto"
-
-
-def test_settings_changes_must_come_from_this_site(site):
-    client, _ = site
-    assert prefs_post(client, {"theme": "dark"}, VIEWER, origin="https://evil.example.com").status_code == 403
-    assert prefs_post(client, {"theme": "dark"}, VIEWER, origin=None).status_code == 403
-
-
-@pytest.mark.parametrize("path", ["/admin", "/api/status", "/api/models", "/api/watchlist"])
-def test_viewer_cannot_open_admin_pages(site, path):
-    client, _ = site
-    assert client.get(path, headers=as_user(VIEWER)).status_code == 403
-
-
-@pytest.mark.parametrize("payload", [
-    {"action": "update"}, {"action": "rescrape_all"}, {"action": "stop"},
-    {"action": "start_watcher"}, {"action": "stop_watcher"},
-    {"action": "label", "source": "autoplius", "id": "1", "label": "deal"},
-    {"action": "save_database_models", "text": "bmw/320\n"},
-    {"action": "save_watchlist", "makes": "bmw"},
-])
-def test_viewer_cannot_change_anything_even_calling_the_api(site, payload):
-    client, managers = site
-    r = post(client, payload, email=VIEWER)
-    assert r.status_code == 403
-    assert managers["jobs"].calls == [] and managers["watcher"].calls == []
-
-
-# --------------------------------------------------------------------------- #
-# admin actions and their guards
-# --------------------------------------------------------------------------- #
-def test_admin_starts_tasks_and_the_watcher_separately(site):
-    client, managers = site
-    assert post(client, {"action": "update"}).status_code == 202
-    assert post(client, {"action": "start_watcher"}).status_code == 202
-    assert post(client, {"action": "stop_watcher"}).status_code == 200
-    assert managers["jobs"].calls == [("start", "update")]
-    assert managers["watcher"].calls == [("start", "start_watcher"), ("stop",)]
-    actions = [a["action"] for a in admin.recent_audit()]
-    assert actions == ["stop", "start", "start"]
-    assert all(a["email"] == ADMIN for a in admin.recent_audit())
-
-
-def test_admin_saves_the_watchlist(site, tmp_path, monkeypatch):
-    client, _ = site
-    monkeypatch.setattr(alerts, "SECRETS_PATH", tmp_path / "no-secrets.toml")
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    assert client.get("/api/watchlist", headers=as_user(ADMIN)).json()["watchlist"]["makes"] == []
-    r = post(client, {"action": "save_watchlist", "makes": "BMW, Audi A4", "price_max": 15000,
-                      "min_discount": 20, "include_maybe": True})
-    assert r.status_code == 200, r.text
-    saved = r.json()["watchlist"]
-    assert saved["makes"] == ["bmw", "audi-a4"]       # an empty catalogue: nothing to check
-    assert saved["price_max"] == 15000 and saved["include_maybe"] is True
-    assert client.get("/api/watchlist", headers=as_user(ADMIN)).json()["watchlist"] == saved
-    assert admin.recent_audit()[0]["action"] == "watchlist"
-    # nonsense is refused with the reason, and nothing changes
-    bad = post(client, {"action": "save_watchlist", "price_min": 9000, "price_max": 100})
-    assert bad.status_code == 400 and "higher" in bad.json()["message"]
-    assert client.get("/api/watchlist", headers=as_user(ADMIN)).json()["watchlist"] == saved
-    # cleared
-    cleared = post(client, {"action": "save_watchlist", "makes": ""})
-    assert "cleared" in cleared.json()["message"]
-
-
-def test_admin_labels_a_car(site):
-    client, _ = site
-    r = post(client, {"action": "label", "source": "autoplius", "id": "32908972",
-                      "label": "fake"})
-    assert r.status_code == 200 and r.json()["message"] == "Marked as fake price."
-
-
-@pytest.mark.parametrize("origin", [None, "https://evil.example.com", "http://deals.example.com.evil.io"])
-def test_changes_must_come_from_this_sites_pages(site, origin):
-    client, managers = site
-    assert post(client, {"action": "update"}, origin=origin).status_code == 403
-    assert managers["jobs"].calls == []
-
-
-def test_changes_must_be_json(site):
-    client, _ = site
-    r = post(client, {"action": "update"}, content_type="text/plain")
-    assert r.status_code == 415
-
-
-def test_unknown_actions_and_bad_input(site):
-    client, _ = site
-    assert post(client, {"action": "rm -rf"}).status_code == 400
-    assert post(client, {"action": "label", "source": "x", "id": "1", "label": "deal"}).status_code == 400
-    assert post(client, {"action": "save_database_models", "text": 5}).status_code == 400
+    assert client.get(ME).json()["role"] == "viewer"
 
 
 def test_security_headers_on_every_answer(site):
     client, _ = site
-    for r in (client.get("/api/me"), client.get("/", headers=as_user(VIEWER))):
-        assert "frame-ancestors 'self'" in r.headers["content-security-policy"]
+    for r in (client.get(ME), client.get("/", headers=as_user(VIEWER)), client.get("/api/v1/me")):
+        csp = r.headers["content-security-policy"]
+        assert "frame-ancestors 'none'" in csp and "script-src 'self';" in csp   # no inline scripts
         assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["x-frame-options"] == "DENY"
 
 
-def test_report_is_cached_by_etag(site):
+def test_old_addresses_lead_to_the_new_pages(site):
     client, _ = site
-    first = client.get("/", headers=as_user(VIEWER))
-    again = client.get("/", headers={**as_user(VIEWER), "If-None-Match": first.headers["etag"]})
-    assert again.status_code == 304 and again.content == b""
+    go = lambda path: client.get(path, headers=as_user(VIEWER), follow_redirects=False)
+    assert go("/report").headers["location"] == "/"
+    assert go("/app").headers["location"] == "/"
+    assert go("/app/market").headers["location"] == "/market"
+    assert go("/api/status").status_code == 404 and go("/api/status").json()["ok"] is False
+    assert go("/api/me").status_code == 404
 
 
 # --------------------------------------------------------------------------- #
@@ -333,10 +162,11 @@ def test_local_mode_is_this_pc_only(tmp_path, monkeypatch):
     app = create_app({"web": LOCAL}, Authenticator(LOCAL),
                      {"jobs": FakeManager(), "watcher": FakeManager()})
     here = TestClient(app, base_url="http://127.0.0.1:8765")
-    assert here.get("/api/me").json() == {"email": "local", "role": "admin", "auth": "local"}
-    assert TestClient(app, base_url="http://localhost:8765").get("/api/me").status_code == 200
+    me = here.get(ME).json()
+    assert (me["email"], me["role"], me["auth"]) == ("local", "admin", "local")
+    assert TestClient(app, base_url="http://localhost:8765").get(ME).status_code == 200
     # what a request through a tunnel would look like
-    assert TestClient(app, base_url=SITE).get("/api/me").status_code == 403
+    assert TestClient(app, base_url=SITE).get(ME).status_code == 403
 
 
 def test_cloudflare_mode_needs_its_settings():
@@ -355,15 +185,15 @@ def test_tailscale_mode(tmp_path, monkeypatch):
     ts = "https://pc.tail1234.ts.net"
     client = TestClient(app, base_url=ts)
     login = lambda who: {"Tailscale-User-Login": who}
-    assert client.get("/api/me", headers=login(ADMIN)).json()["role"] == "admin"
-    assert client.get("/api/me", headers=login(VIEWER)).json()["role"] == "viewer"
-    assert client.get("/api/me", headers=login("stranger@x.com")).status_code == 403
-    assert client.get("/api/me").status_code == 403                       # funnel: no identity
-    assert client.get("/admin", headers=login(VIEWER)).status_code == 403
+    assert client.get(ME, headers=login(ADMIN)).json()["role"] == "admin"
+    assert client.get(ME, headers=login(VIEWER)).json()["role"] == "viewer"
+    assert client.get(ME, headers=login("stranger@x.com")).status_code == 403
+    assert client.get(ME).status_code == 403                       # funnel: no identity
+    assert client.get("/api/v1/admin/status", headers=login(VIEWER)).status_code == 403
     # a forged header through any other hostname is useless
-    assert TestClient(app, base_url=SITE).get("/api/me", headers=login(ADMIN)).status_code == 403
+    assert TestClient(app, base_url=SITE).get(ME, headers=login(ADMIN)).status_code == 403
     assert TestClient(app, base_url="http://127.0.0.1:8765").get(
-        "/api/me", headers=login(ADMIN)).status_code == 403
+        ME, headers=login(ADMIN)).status_code == 403
     with pytest.raises(ValueError):
         Authenticator({**cfg, "admins": []})
 
@@ -375,20 +205,8 @@ def test_launcher_only_listens_on_this_pc():
 
 
 # --------------------------------------------------------------------------- #
-# viewer copy of the report, alerts
+# alerts
 # --------------------------------------------------------------------------- #
-def test_viewer_copy_holds_no_labels():
-    payload = {"cols": ["make", "description", "description_checked", "label"],
-               "cars": [["bmw", "Daužtas priekis", 1, "deal"]],
-               "meta": {"verdicts": [{"verdict": "deal", "n": 1, "labelled": 1, "agreed": 1}]}}
-    with_text = st.viewer_payload(payload, descriptions=True)
-    assert with_text["cars"] == [["bmw", "Daužtas priekis", 1, ""]]
-    assert with_text["meta"]["verdicts"][0]["labelled"] == 0 and with_text["meta"]["viewer"]
-    without = st.viewer_payload(payload, descriptions=False)
-    assert without["cars"] == [["bmw", "", 0, ""]]
-    assert payload["cars"] == [["bmw", "Daužtas priekis", 1, "deal"]]     # original untouched
-
-
 def test_alerts_are_off_without_a_token(tmp_path, monkeypatch):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)

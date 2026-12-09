@@ -291,7 +291,11 @@ export interface paths {
         };
         /** Get Watchlist */
         get: operations["get_watchlist_api_v1_admin_watchlist_get"];
-        /** Put Watchlist */
+        /**
+         * Put Watchlist
+         * @description Which new deals you hear about (Telegram) and which get a star.
+         *     All empty / zero clears it: every confirmed deal counts again.
+         */
         put: operations["put_watchlist_api_v1_admin_watchlist_put"];
         post?: never;
         delete?: never;
@@ -323,38 +327,21 @@ export interface components {
     schemas: {
         /** AdminStatus */
         AdminStatus: {
-            /** Task */
-            task: {
-                [key: string]: unknown;
-            } | null;
+            task: components["schemas"]["TaskState"] | null;
             /** Logs */
-            logs: unknown[];
-            /** Watcher Task */
-            watcher_task: {
-                [key: string]: unknown;
-            } | null;
+            logs: string[];
+            watcher_task: components["schemas"]["TaskState"] | null;
             /** Watcher Logs */
-            watcher_logs: unknown[];
+            watcher_logs: string[];
             /** Sites */
             sites: string[];
-            /** Database */
-            database: {
-                [key: string]: unknown;
-            };
-            /** Backup */
-            backup: {
-                [key: string]: unknown;
-            } | null;
+            database: components["schemas"]["DatabaseSummary"];
+            backup: components["schemas"]["BackupState"] | null;
             /** Report Exists */
             report_exists: boolean;
             /** Audit */
-            audit: {
-                [key: string]: unknown;
-            }[];
-            /** User */
-            user: {
-                [key: string]: unknown;
-            };
+            audit: components["schemas"]["AuditEntry"][];
+            user: components["schemas"]["StatusUser"];
         };
         /** Agreement */
         Agreement: {
@@ -390,6 +377,19 @@ export interface components {
             action: string | null;
             /** Detail */
             detail: string | null;
+        };
+        /** BackupState */
+        BackupState: {
+            /** Dir */
+            dir: string;
+            /** Every Days */
+            every_days: number;
+            /** Count */
+            count: number;
+            /** Last */
+            last: string | null;
+            /** Error */
+            error: string | null;
         };
         /** CarDetail */
         CarDetail: {
@@ -594,6 +594,30 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DatabaseSummary */
+        DatabaseSummary: {
+            /** Listings */
+            listings: number;
+            /** Models Done */
+            models_done: number | null;
+            /** Models Total */
+            models_total: number | null;
+            watcher: components["schemas"]["WatcherSummary"] | null;
+            /** Last Scraped */
+            last_scraped: string | null;
+            /** Damaged */
+            damaged: number | null;
+            /** Damage Checked */
+            damage_checked: number | null;
+            /** Power Known */
+            power_known: number | null;
+            /** Descriptions */
+            descriptions: number | null;
+            /** Candidates */
+            candidates: number | null;
+            /** Report Built */
+            report_built: string | null;
+        };
         /** Facets */
         Facets: {
             /** Makes */
@@ -718,6 +742,61 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * NewDeal
+         * @description A cheap car the watcher found.
+         */
+        NewDeal: {
+            /** Source */
+            source: string;
+            /** Id */
+            id: string;
+            /** Found At */
+            found_at: string | null;
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
+            /** Title */
+            title: string | null;
+            /** Year */
+            year: number | null;
+            /** Km */
+            km: number | null;
+            /** Price */
+            price: number | null;
+            /** Lo */
+            lo: number | null;
+            /** Mid */
+            mid: number | null;
+            /** Verdict */
+            verdict: string | null;
+            /**
+             * Flags
+             * @description "flag|flag"
+             */
+            flags: string | null;
+            /** Link */
+            link: string | null;
+            /**
+             * Also
+             * @description "site|price|link" of the same car elsewhere
+             */
+            also: string | null;
+            /** Label */
+            label: string | null;
+            /** Similar N */
+            similar_n: number | null;
+            /** Similar Cheaper */
+            similar_cheaper: number | null;
+            /** Similar Median */
+            similar_median: number | null;
+            /**
+             * Watch
+             * @description 1 = fits the watchlist
+             */
+            watch: number | null;
+        };
         /** OtherListing */
         OtherListing: {
             /** Source */
@@ -767,18 +846,11 @@ export interface components {
              * @enum {string}
              */
             theme: "auto" | "light" | "dark";
-            /**
-             * Start View
-             * @enum {string}
-             */
-            start_view: "control" | "report" | "watchlist";
         };
         /** PrefsChange */
         PrefsChange: {
             /** Theme */
             theme?: ("auto" | "light" | "dark") | null;
-            /** Start View */
-            start_view?: ("control" | "report" | "watchlist") | null;
         };
         /** PricePoint */
         PricePoint: {
@@ -807,6 +879,28 @@ export interface components {
             /** P75 */
             p75: number | null;
         };
+        /**
+         * SiteOutput
+         * @description Whether a site is answering, judged from the task's own output.
+         */
+        SiteOutput: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "blocked";
+            /**
+             * Problem
+             * @description the line where the site said no
+             */
+            problem: string | null;
+            /** Problem At */
+            problem_at: string | null;
+            /** Last */
+            last?: string | null;
+            /** At */
+            at?: string | null;
+        };
         /** SoldSimilar */
         SoldSimilar: {
             /** N */
@@ -826,6 +920,40 @@ export interface components {
             cheap_days: number | null;
             /** Dear Days */
             dear_days: number | null;
+        };
+        /** StatusUser */
+        StatusUser: {
+            /** Email */
+            email: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "viewer";
+        };
+        /** TaskState */
+        TaskState: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: ("starting" | "running" | "completed" | "failed" | "stopped") | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Exit Code */
+            exit_code: number | null;
+            /**
+             * Challenge Url
+             * @description a page a site refused, opened for you
+             */
+            challenge_url: string | null;
+            /** Sites */
+            sites: {
+                [key: string]: components["schemas"]["SiteOutput"];
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -850,6 +978,148 @@ export interface components {
             gone_n: number;
             /** Gone Days */
             gone_days: number | null;
+        };
+        /** WatchScan */
+        WatchScan: {
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: string | null;
+            /** Pages */
+            pages: number | null;
+            /** New */
+            new: number | null;
+            /** Reached Known */
+            reached_known: number | null;
+            /** Hit Cap */
+            hit_cap: number | null;
+            /** Message */
+            message: string | null;
+        };
+        /** WatcherSite */
+        WatcherSite: {
+            last: components["schemas"]["WatchScan"] | null;
+            /** Last Ok */
+            last_ok: string | null;
+            /** Failures */
+            failures: number;
+            /** Stale */
+            stale: boolean;
+            /** New 24H */
+            new_24h: number;
+            /** Deals */
+            deals: components["schemas"]["NewDeal"][];
+            /** Watch Deals */
+            watch_deals: components["schemas"]["NewDeal"][];
+        };
+        /** WatcherSummary */
+        WatcherSummary: {
+            /** Sites */
+            sites: {
+                [key: string]: components["schemas"]["WatcherSite"] | null;
+            };
+            /** Deals */
+            deals: components["schemas"]["NewDeal"][];
+            /** Watch Deals */
+            watch_deals: components["schemas"]["NewDeal"][];
+            /** Watchlist Set */
+            watchlist_set: boolean;
+            /** New 24H */
+            new_24h: number;
+        };
+        /** Watchlist */
+        Watchlist: {
+            /**
+             * Makes
+             * @description e.g. ["bmw", "audi/a4"]; empty = every make
+             */
+            makes: string[];
+            /** Price Min */
+            price_min: number;
+            /** Price Max */
+            price_max: number;
+            /** Year Min */
+            year_min: number;
+            /** Km Max */
+            km_max: number;
+            /**
+             * Min Discount
+             * @description percent under the typical price
+             */
+            min_discount: number;
+            /** Include Maybe */
+            include_maybe: boolean;
+        };
+        /** WatchlistChange */
+        WatchlistChange: {
+            /**
+             * Makes
+             * @description "bmw, audi a4, volkswagen/passat" or a list
+             * @default
+             */
+            makes: string | string[];
+            /**
+             * Price Min
+             * @default 0
+             */
+            price_min: number;
+            /**
+             * Price Max
+             * @default 0
+             */
+            price_max: number;
+            /**
+             * Year Min
+             * @default 0
+             */
+            year_min: number;
+            /**
+             * Km Max
+             * @default 0
+             */
+            km_max: number;
+            /**
+             * Min Discount
+             * @default 0
+             */
+            min_discount: number;
+            /**
+             * Include Maybe
+             * @default false
+             */
+            include_maybe: boolean;
+        };
+        /** WatchlistSaved */
+        WatchlistSaved: {
+            watchlist: components["schemas"]["Watchlist"];
+            /**
+             * Telegram
+             * @description a Telegram bot is set up
+             */
+            telegram: boolean;
+            /**
+             * Alerts On
+             * @description [alerts] deals
+             */
+            alerts_on: boolean;
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+        };
+        /** WatchlistState */
+        WatchlistState: {
+            watchlist: components["schemas"]["Watchlist"];
+            /**
+             * Telegram
+             * @description a Telegram bot is set up
+             */
+            telegram: boolean;
+            /**
+             * Alerts On
+             * @description [alerts] deals
+             */
+            alerts_on: boolean;
         };
         /** YearPoint */
         YearPoint: {
@@ -1413,9 +1683,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WatchlistState"];
                 };
             };
         };
@@ -1429,9 +1697,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["WatchlistChange"];
             };
         };
         responses: {
@@ -1441,9 +1707,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WatchlistSaved"];
                 };
             };
             /** @description Validation Error */

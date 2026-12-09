@@ -1,11 +1,10 @@
-// The round button in the top bar: Profile, Settings and Help, plus links to
-// the old pages while the new app grows. Ported from web/usermenu.py.
+// The round button in the top bar: Profile, Settings, Help and Sign out.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useSavePrefs } from '../api/queries'
 import type { Me } from '../api/client'
 import type { Theme } from '../theme'
 import Dialog from './Dialog'
-import { ExternalIcon, GearIcon, HelpIcon, LogoutIcon, UserIcon } from './icons'
+import { GearIcon, HelpIcon, LogoutIcon, UserIcon } from './icons'
 
 const SIGN_IN: Record<Me['auth'], { name: string; note: string }> = {
   local: { name: 'This PC only', note: 'The site only answers on this PC, so there is nothing to sign out of.' },
@@ -92,9 +91,6 @@ export default function UserMenu({ me }: { me: Me }) {
           </div>
           <button type="button" role="menuitem" onClick={() => setOpen('profile')}><UserIcon />Profile</button>
           <button type="button" role="menuitem" onClick={() => setOpen('settings')}><GearIcon />Settings</button>
-          <div className="sep" role="separator" />
-          {isAdmin && <a role="menuitem" href="/admin"><ExternalIcon />Old control page</a>}
-          <a role="menuitem" href={isAdmin ? '/report' : '/'}><ExternalIcon />Old deals report</a>
           <div className="sep" role="separator" />
           <button type="button" role="menuitem" onClick={() => setOpen('help')}><HelpIcon />Help</button>
           {me.auth === 'cloudflare' && (

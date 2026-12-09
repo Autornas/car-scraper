@@ -6,7 +6,7 @@ import type { Schemas } from './api/client'
 export type Theme = Schemas['Prefs']['theme']
 export type Prefs = Schemas['Prefs']
 
-const STORAGE_KEY = 'userPrefs' // shared with the old pages (web/usermenu.py)
+const STORAGE_KEY = 'userPrefs'
 
 export function applyTheme(theme: Theme) {
   const root = document.documentElement

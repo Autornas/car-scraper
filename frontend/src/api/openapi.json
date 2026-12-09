@@ -1076,9 +1076,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Get Watchlist Api V1 Admin Watchlist Get"
+                  "$ref": "#/components/schemas/WatchlistState"
                 }
               }
             }
@@ -1087,14 +1085,13 @@
       },
       "put": {
         "summary": "Put Watchlist",
+        "description": "Which new deals you hear about (Telegram) and which get a star.\nAll empty / zero clears it: every confirmed deal counts again.",
         "operationId": "put_watchlist_api_v1_admin_watchlist_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object",
-                "title": "Change"
+                "$ref": "#/components/schemas/WatchlistChange"
               }
             }
           },
@@ -1106,9 +1103,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Put Watchlist Api V1 Admin Watchlist Put"
+                  "$ref": "#/components/schemas/WatchlistSaved"
                 }
               }
             }
@@ -1180,34 +1175,34 @@
           "task": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/TaskState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Task"
+            ]
           },
           "logs": {
-            "items": {},
+            "items": {
+              "type": "string"
+            },
             "type": "array",
             "title": "Logs"
           },
           "watcher_task": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/TaskState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Watcher Task"
+            ]
           },
           "watcher_logs": {
-            "items": {},
+            "items": {
+              "type": "string"
+            },
             "type": "array",
             "title": "Watcher Logs"
           },
@@ -1219,21 +1214,17 @@
             "title": "Sites"
           },
           "database": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Database"
+            "$ref": "#/components/schemas/DatabaseSummary"
           },
           "backup": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/BackupState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Backup"
+            ]
           },
           "report_exists": {
             "type": "boolean",
@@ -1241,16 +1232,13 @@
           },
           "audit": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/AuditEntry"
             },
             "type": "array",
             "title": "Audit"
           },
           "user": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "User"
+            "$ref": "#/components/schemas/StatusUser"
           }
         },
         "type": "object",
@@ -1371,6 +1359,53 @@
           "detail"
         ],
         "title": "AuditEntry"
+      },
+      "BackupState": {
+        "properties": {
+          "dir": {
+            "type": "string",
+            "title": "Dir"
+          },
+          "every_days": {
+            "type": "number",
+            "title": "Every Days"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dir",
+          "every_days",
+          "count",
+          "last",
+          "error"
+        ],
+        "title": "BackupState"
       },
       "CarDetail": {
         "properties": {
@@ -2185,6 +2220,138 @@
         ],
         "title": "Count"
       },
+      "DatabaseSummary": {
+        "properties": {
+          "listings": {
+            "type": "integer",
+            "title": "Listings"
+          },
+          "models_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Models Done"
+          },
+          "models_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Models Total"
+          },
+          "watcher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatcherSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_scraped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scraped"
+          },
+          "damaged": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damaged"
+          },
+          "damage_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Damage Checked"
+          },
+          "power_known": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Known"
+          },
+          "descriptions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descriptions"
+          },
+          "candidates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "report_built": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Built"
+          }
+        },
+        "type": "object",
+        "required": [
+          "listings",
+          "models_done",
+          "models_total",
+          "watcher",
+          "last_scraped",
+          "damaged",
+          "damage_checked",
+          "power_known",
+          "descriptions",
+          "candidates",
+          "report_built"
+        ],
+        "title": "DatabaseSummary"
+      },
       "Facets": {
         "properties": {
           "makes": {
@@ -2563,6 +2730,244 @@
         ],
         "title": "ModelListSaved"
       },
+      "NewDeal": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "found_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found At"
+          },
+          "make": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "mid": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mid"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flags",
+            "description": "\"flag|flag\""
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "also": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Also",
+            "description": "\"site|price|link\" of the same car elsewhere"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "similar_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar N"
+          },
+          "similar_cheaper": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar Cheaper"
+          },
+          "similar_median": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar Median"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch",
+            "description": "1 = fits the watchlist"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "found_at",
+          "make",
+          "model",
+          "title",
+          "year",
+          "km",
+          "price",
+          "lo",
+          "mid",
+          "verdict",
+          "flags",
+          "link",
+          "also",
+          "label",
+          "similar_n",
+          "similar_cheaper",
+          "similar_median",
+          "watch"
+        ],
+        "title": "NewDeal",
+        "description": "A cheap car the watcher found."
+      },
       "OtherListing": {
         "properties": {
           "source": {
@@ -2726,21 +3131,11 @@
               "dark"
             ],
             "title": "Theme"
-          },
-          "start_view": {
-            "type": "string",
-            "enum": [
-              "control",
-              "report",
-              "watchlist"
-            ],
-            "title": "Start View"
           }
         },
         "type": "object",
         "required": [
-          "theme",
-          "start_view"
+          "theme"
         ],
         "title": "Prefs"
       },
@@ -2761,22 +3156,6 @@
               }
             ],
             "title": "Theme"
-          },
-          "start_view": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "control",
-                  "report",
-                  "watchlist"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Start View"
           }
         },
         "type": "object",
@@ -2872,6 +3251,71 @@
         ],
         "title": "Similar"
       },
+      "SiteOutput": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "blocked"
+            ],
+            "title": "State"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "the line where the site said no"
+          },
+          "problem_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem At"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "problem",
+          "problem_at"
+        ],
+        "title": "SiteOutput",
+        "description": "Whether a site is answering, judged from the task's own output."
+      },
       "SoldSimilar": {
         "properties": {
           "n": {
@@ -2936,6 +3380,129 @@
           "dear_days"
         ],
         "title": "SoldStats"
+      },
+      "StatusUser": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "viewer"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "StatusUser"
+      },
+      "TaskState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "starting",
+                  "running",
+                  "completed",
+                  "failed",
+                  "stopped"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "challenge_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge Url",
+            "description": "a page a site refused, opened for you"
+          },
+          "sites": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SiteOutput"
+            },
+            "type": "object",
+            "title": "Sites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "started_at",
+          "finished_at",
+          "error",
+          "exit_code",
+          "challenge_url",
+          "sites"
+        ],
+        "title": "TaskState"
       },
       "ValidationError": {
         "properties": {
@@ -3011,6 +3578,373 @@
           "gone_days"
         ],
         "title": "VerdictStat"
+      },
+      "WatchScan": {
+        "properties": {
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "reached_known": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached Known"
+          },
+          "hit_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Cap"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "started_at",
+          "status",
+          "pages",
+          "new",
+          "reached_known",
+          "hit_cap",
+          "message"
+        ],
+        "title": "WatchScan"
+      },
+      "WatcherSite": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchScan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_ok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "new_24h": {
+            "type": "integer",
+            "title": "New 24H"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/NewDeal"
+            },
+            "type": "array",
+            "title": "Deals"
+          },
+          "watch_deals": {
+            "items": {
+              "$ref": "#/components/schemas/NewDeal"
+            },
+            "type": "array",
+            "title": "Watch Deals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last",
+          "last_ok",
+          "failures",
+          "stale",
+          "new_24h",
+          "deals",
+          "watch_deals"
+        ],
+        "title": "WatcherSite"
+      },
+      "WatcherSummary": {
+        "properties": {
+          "sites": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WatcherSite"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Sites"
+          },
+          "deals": {
+            "items": {
+              "$ref": "#/components/schemas/NewDeal"
+            },
+            "type": "array",
+            "title": "Deals"
+          },
+          "watch_deals": {
+            "items": {
+              "$ref": "#/components/schemas/NewDeal"
+            },
+            "type": "array",
+            "title": "Watch Deals"
+          },
+          "watchlist_set": {
+            "type": "boolean",
+            "title": "Watchlist Set"
+          },
+          "new_24h": {
+            "type": "integer",
+            "title": "New 24H"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sites",
+          "deals",
+          "watch_deals",
+          "watchlist_set",
+          "new_24h"
+        ],
+        "title": "WatcherSummary"
+      },
+      "Watchlist": {
+        "properties": {
+          "makes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Makes",
+            "description": "e.g. [\"bmw\", \"audi/a4\"]; empty = every make"
+          },
+          "price_min": {
+            "type": "integer",
+            "title": "Price Min"
+          },
+          "price_max": {
+            "type": "integer",
+            "title": "Price Max"
+          },
+          "year_min": {
+            "type": "integer",
+            "title": "Year Min"
+          },
+          "km_max": {
+            "type": "integer",
+            "title": "Km Max"
+          },
+          "min_discount": {
+            "type": "integer",
+            "title": "Min Discount",
+            "description": "percent under the typical price"
+          },
+          "include_maybe": {
+            "type": "boolean",
+            "title": "Include Maybe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "makes",
+          "price_min",
+          "price_max",
+          "year_min",
+          "km_max",
+          "min_discount",
+          "include_maybe"
+        ],
+        "title": "Watchlist"
+      },
+      "WatchlistChange": {
+        "properties": {
+          "makes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Makes",
+            "description": "\"bmw, audi a4, volkswagen/passat\" or a list",
+            "default": ""
+          },
+          "price_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Min",
+            "default": 0
+          },
+          "price_max": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Max",
+            "default": 0
+          },
+          "year_min": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Year Min",
+            "default": 0
+          },
+          "km_max": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Km Max",
+            "default": 0
+          },
+          "min_discount": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Min Discount",
+            "default": 0
+          },
+          "include_maybe": {
+            "type": "boolean",
+            "title": "Include Maybe",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "WatchlistChange"
+      },
+      "WatchlistSaved": {
+        "properties": {
+          "watchlist": {
+            "$ref": "#/components/schemas/Watchlist"
+          },
+          "telegram": {
+            "type": "boolean",
+            "title": "Telegram",
+            "description": "a Telegram bot is set up"
+          },
+          "alerts_on": {
+            "type": "boolean",
+            "title": "Alerts On",
+            "description": "[alerts] deals"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "watchlist",
+          "telegram",
+          "alerts_on",
+          "ok",
+          "message"
+        ],
+        "title": "WatchlistSaved"
+      },
+      "WatchlistState": {
+        "properties": {
+          "watchlist": {
+            "$ref": "#/components/schemas/Watchlist"
+          },
+          "telegram": {
+            "type": "boolean",
+            "title": "Telegram",
+            "description": "a Telegram bot is set up"
+          },
+          "alerts_on": {
+            "type": "boolean",
+            "title": "Alerts On",
+            "description": "[alerts] deals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "watchlist",
+          "telegram",
+          "alerts_on"
+        ],
+        "title": "WatchlistState"
       },
       "YearPoint": {
         "properties": {

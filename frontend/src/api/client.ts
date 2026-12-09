@@ -4,7 +4,7 @@
 // `npm run gen:api`: every URL, query parameter and response field below is
 // checked by TypeScript against what the server really sends.
 import createClient, { type Middleware } from 'openapi-fetch'
-import type { components, paths } from './schema'
+import type { components, operations, paths } from './schema'
 
 export type Schemas = components['schemas']
 export type CarSummary = Schemas['CarSummary']
@@ -15,6 +15,10 @@ export type Overview = Schemas['Overview']
 export type Me = Schemas['Me']
 export type Verdict = NonNullable<CarSummary['verdict']>
 export type Label = NonNullable<CarSummary['label']>
+export type Source = CarSummary['source']
+export type Sort = NonNullable<CarQuery['sort']>
+/** The query parameters of GET /api/v1/cars. */
+export type CarQuery = NonNullable<operations['list_cars_api_v1_cars_get']['parameters']['query']>
 
 /** A refusal from the server: its status and its plain-language message. */
 export class ApiError extends Error {

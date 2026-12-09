@@ -39,7 +39,7 @@ import json
 import sqlite3
 import statistics
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
@@ -49,7 +49,7 @@ from pydantic import BaseModel, Field
 import backup
 from collectors import priced
 from collectors.verdicts import VERDICTS, label_agrees
-from web import admin, usermenu
+from web import admin, prefs
 from web.auth import User
 
 MAX_BODY = 200_000
@@ -90,12 +90,10 @@ class Result(BaseModel):
 
 class Prefs(BaseModel):
     theme: Literal["auto", "light", "dark"]
-    start_view: Literal["control", "report", "watchlist"]
 
 
 class PrefsChange(BaseModel):
     theme: Literal["auto", "light", "dark"] | None = None
-    start_view: Literal["control", "report", "watchlist"] | None = None
 
 
 class Alerts(BaseModel):
@@ -290,17 +288,154 @@ class JobStart(BaseModel):
     task: Literal["update", "rescrape_all", "build_report", "start_watcher"]
 
 
+class AuditEntry(BaseModel):
+    at: str | None
+    email: str | None
+    action: str | None
+    detail: str | None
+
+
+class SiteOutput(BaseModel):
+    """Whether a site is answering, judged from the task's own output."""
+    state: Literal["ok", "blocked"]
+    problem: str | None = Field(description="the line where the site said no")
+    problem_at: str | None
+    last: str | None = None
+    at: str | None = None
+
+
+class TaskState(BaseModel):
+    name: str
+    status: Literal["starting", "running", "completed", "failed", "stopped"] | None
+    started_at: str | None
+    finished_at: str | None
+    error: str | None
+    exit_code: int | None
+    challenge_url: str | None = Field(description="a page a site refused, opened for you")
+    sites: dict[str, SiteOutput]
+
+
+class WatchScan(BaseModel):
+    started_at: str | None
+    status: str | None
+    pages: int | None
+    new: int | None
+    reached_known: int | None
+    hit_cap: int | None
+    message: str | None
+
+
+class NewDeal(BaseModel):
+    """A cheap car the watcher found."""
+    source: str
+    id: str
+    found_at: str | None
+    make: str | None
+    model: str | None
+    title: str | None
+    year: int | None
+    km: int | None
+    price: int | None
+    lo: int | None
+    mid: int | None
+    verdict: str | None
+    flags: str | None = Field(description='"flag|flag"')
+    link: str | None
+    also: str | None = Field(description='"site|price|link" of the same car elsewhere')
+    label: str | None
+    similar_n: int | None
+    similar_cheaper: int | None
+    similar_median: int | None
+    watch: int | None = Field(description="1 = fits the watchlist")
+
+
+class WatcherSite(BaseModel):
+    last: WatchScan | None
+    last_ok: str | None
+    failures: int
+    stale: bool
+    new_24h: int
+    deals: list[NewDeal]
+    watch_deals: list[NewDeal]
+
+
+class WatcherSummary(BaseModel):
+    sites: dict[str, WatcherSite | None]
+    deals: list[NewDeal]
+    watch_deals: list[NewDeal]
+    watchlist_set: bool
+    new_24h: int
+
+
+class DatabaseSummary(BaseModel):
+    listings: int
+    models_done: int | None
+    models_total: int | None
+    watcher: WatcherSummary | None
+    last_scraped: str | None
+    damaged: int | None
+    damage_checked: int | None
+    power_known: int | None
+    descriptions: int | None
+    candidates: int | None
+    report_built: str | None
+
+
+class BackupState(BaseModel):
+    dir: str
+    every_days: float
+    count: int
+    last: str | None
+    error: str | None
+
+
+class StatusUser(BaseModel):
+    email: str
+    role: Literal["admin", "viewer"]
+
+
 class AdminStatus(BaseModel):
-    task: dict[str, Any] | None
-    logs: list[Any]
-    watcher_task: dict[str, Any] | None
-    watcher_logs: list[Any]
+    task: TaskState | None
+    logs: list[str]
+    watcher_task: TaskState | None
+    watcher_logs: list[str]
     sites: list[str]
-    database: dict[str, Any]
-    backup: dict[str, Any] | None
+    database: DatabaseSummary
+    backup: BackupState | None
     report_exists: bool
-    audit: list[dict[str, Any]]
-    user: dict[str, Any]
+    audit: list[AuditEntry]
+    user: StatusUser
+
+
+class Watchlist(BaseModel):
+    makes: list[str] = Field(description='e.g. ["bmw", "audi/a4"]; empty = every make')
+    price_min: int
+    price_max: int
+    year_min: int
+    km_max: int
+    min_discount: int = Field(description="percent under the typical price")
+    include_maybe: bool
+
+
+class WatchlistChange(BaseModel):
+    makes: str | list[str] = Field("", description='"bmw, audi a4, volkswagen/passat" or a list')
+    price_min: int = Field(0, ge=0)
+    price_max: int = Field(0, ge=0)
+    year_min: int = Field(0, ge=0)
+    km_max: int = Field(0, ge=0)
+    min_discount: int = Field(0, ge=0, le=90)
+    include_maybe: bool = False
+
+
+class WatchlistState(BaseModel):
+    watchlist: Watchlist
+    telegram: bool = Field(description="a Telegram bot is set up")
+    alerts_on: bool = Field(description="[alerts] deals")
+
+
+class WatchlistSaved(WatchlistState):
+    ok: bool
+    message: str
 
 
 class ModelList(BaseModel):
@@ -315,13 +450,6 @@ class ModelListChange(BaseModel):
 class ModelListSaved(Result):
     text: str
     count: int
-
-
-class AuditEntry(BaseModel):
-    at: str | None
-    email: str | None
-    action: str | None
-    detail: str | None
 
 
 assert set(JobStart.model_fields["task"].annotation.__args__) == set(admin.TASKS)
@@ -450,14 +578,14 @@ def me(request: Request, current: User = Depends(current_user)):
         alerts = Alerts(telegram=admin.alerts.telegram_config() is not None,
                         deals=bool(admin.SETTINGS["alerts"]["deals"]))
     return Me(email=current.email, role=current.role, auth=request.app.state.auth_mode,
-              prefs=Prefs(**usermenu.load_prefs(current.email)), alerts=alerts)
+              prefs=Prefs(**prefs.load_prefs(current.email)), alerts=alerts)
 
 
 @router.patch("/me/prefs", response_model=Prefs, dependencies=[Depends(same_site)])
 def change_prefs(change: PrefsChange, current: User = Depends(current_user)):
     wanted = change.model_dump(exclude_none=True)
     try:
-        return Prefs(**usermenu.save_prefs(current.email, wanted))
+        return Prefs(**prefs.save_prefs(current.email, wanted))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
 
@@ -815,16 +943,17 @@ def label_agreement(_: User = Depends(admin_only)):
 # admin
 # --------------------------------------------------------------------------- #
 def status_payload(managers, current):
-    """What the control page shows; also served at the older /api/status."""
+    """What the control page shows."""
     task, logs = managers["jobs"].snapshot()
     watcher_task, watcher_logs = managers["watcher"].snapshot()
+    database = admin.database_summary()
     return {
         "task": task, "logs": logs[-500:],
         "watcher_task": watcher_task, "watcher_logs": watcher_logs[-500:],
         "sites": [site.SOURCE for site in admin.enabled_sites()],
-        "database": admin.database_summary(),
+        "database": database,
         "backup": backup.status(),
-        "report_exists": admin.REPORT_PATH.exists(),
+        "report_exists": database["report_built"] is not None,
         "audit": admin.recent_audit(),
         "user": {"email": current.email, "role": current.role},
     }
@@ -832,8 +961,8 @@ def status_payload(managers, current):
 
 @router.get("/admin/status", response_model=AdminStatus)
 def admin_status(request: Request, current: User = Depends(admin_only)):
-    return JSONResponse(status_payload(request.app.state.managers, current),
-                        headers={"Cache-Control": "no-store"})
+    status = AdminStatus.model_validate(status_payload(request.app.state.managers, current))
+    return JSONResponse(status.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
 @router.post("/admin/jobs", response_model=Result, status_code=202,
@@ -882,19 +1011,22 @@ def put_models(change: ModelListChange, current: User = Depends(admin_only)):
     return ModelListSaved(ok=True, message=message, text=text, count=count)
 
 
-@router.get("/admin/watchlist", response_model=dict[str, Any])
+@router.get("/admin/watchlist", response_model=WatchlistState)
 def get_watchlist(_: User = Depends(admin_only)):
-    return JSONResponse(admin.watchlist_state(), headers={"Cache-Control": "no-store"})
+    state = WatchlistState.model_validate(admin.watchlist_state())
+    return JSONResponse(state.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
-@router.put("/admin/watchlist", response_model=dict[str, Any], dependencies=[Depends(same_site)])
-def put_watchlist(change: dict[str, Any], current: User = Depends(admin_only)):
+@router.put("/admin/watchlist", response_model=WatchlistSaved, dependencies=[Depends(same_site)])
+def put_watchlist(change: WatchlistChange, current: User = Depends(admin_only)):
+    """Which new deals you hear about (Telegram) and which get a star.
+    All empty / zero clears it: every confirmed deal counts again."""
     try:
-        wanted, message = admin.save_watchlist(change)
+        wanted, message = admin.save_watchlist(change.model_dump())
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     admin.audit(current.email, "watchlist", admin.watchlist.describe(wanted))
-    return {"ok": True, "message": message, **admin.watchlist_state(wanted)}
+    return WatchlistSaved(ok=True, message=message, **admin.watchlist_state(wanted))
 
 
 @router.get("/admin/audit", response_model=list[AuditEntry])

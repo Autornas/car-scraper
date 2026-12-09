@@ -80,7 +80,6 @@ def api(tmp_path, monkeypatch):
     db = tmp_path / "t.db"
     Store(db).close()
     monkeypatch.setattr(admin, "DB_PATH", db)
-    monkeypatch.setattr(admin, "REPORT_PATH", tmp_path / "report.html")
     managers = {"jobs": FakeManager(), "watcher": FakeManager()}
     web = {**WEB, "viewer_descriptions": False}
     app = create_app({"web": web}, Authenticator(web, keys=Keys()), managers)
@@ -351,7 +350,7 @@ def test_me_and_prefs(api):
     client, _, _ = api
     me = get(client, "/me", VIEWER).json()
     assert me == {"email": VIEWER, "role": "viewer", "auth": "cloudflare",
-                  "prefs": {"theme": "auto", "start_view": "control"}, "alerts": None}
+                  "prefs": {"theme": "auto"}, "alerts": None}
     assert set(get(client, "/me").json()["alerts"]) == {"telegram", "deals"}   # admins only
     response = send(client, "PATCH", "/me/prefs", {"theme": "dark"}, VIEWER)
     assert response.status_code == 200 and response.json()["theme"] == "dark"
@@ -359,10 +358,11 @@ def test_me_and_prefs(api):
     assert get(client, "/me").json()["prefs"]["theme"] == "auto"        # only your own
     assert send(client, "PATCH", "/me/prefs", {"theme": "neon"}, VIEWER).status_code == 422
     assert send(client, "PATCH", "/me/prefs", {}, VIEWER).status_code == 400
+    assert send(client, "PATCH", "/me/prefs", {"start_view": "report"}, VIEWER).status_code == 400
 
 
 # --------------------------------------------------------------------------- #
-# the React app under /app
+# the React app
 # --------------------------------------------------------------------------- #
 @pytest.fixture
 def built_app(api, tmp_path, monkeypatch):
@@ -383,31 +383,89 @@ def app_get(client, path, email=ADMIN):
 
 
 def test_app_pages_get_the_index_and_files_are_served(built_app):
-    for path in ("/app/", "/app/market", "/app/cars/autoplius/1", "/app/admin/labels"):
+    for path in ("/", "/market", "/cars/autoplius/1", "/admin", "/admin/labels"):
         response = app_get(built_app, path, VIEWER)
         assert response.status_code == 200 and "<title>app</title>" in response.text, path
         assert response.headers["cache-control"] == "no-cache"
-    asset = app_get(built_app, "/app/assets/index-abc123.js")
+    asset = app_get(built_app, "/assets/index-abc123.js")
     assert asset.text == "console.log(1)" and "immutable" in asset.headers["cache-control"]
-    assert app_get(built_app, "/app/theme.js").headers["cache-control"] == "no-cache"
-    assert app_get(built_app, "/app").headers["location"] == "/app/"
+    assert app_get(built_app, "/theme.js").headers["cache-control"] == "no-cache"
 
 
 def test_app_refuses_missing_files_and_paths_outside_it(built_app):
-    assert app_get(built_app, "/app/assets/index-old.js").status_code == 404
-    assert app_get(built_app, "/app/favicon.ico").status_code == 404
-    for path in ("/app/../secret.txt", "/app/..%2Fsecret.txt", "/app/%2e%2e/secret.txt"):
+    assert app_get(built_app, "/assets/index-old.js").status_code == 404
+    assert app_get(built_app, "/favicon.ico").status_code == 404
+    for path in ("/../secret.txt", "/..%2Fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
         response = app_get(built_app, path)
         assert "outside dist" not in response.text, path
 
 
+def test_unknown_api_addresses_are_not_pages(built_app):
+    for path in ("/api", "/api/v1/nope", "/api/v2/cars"):
+        response = app_get(built_app, path)
+        assert response.status_code == 404 and response.json()["ok"] is False, path
+
+
 def test_app_needs_a_sign_in(built_app):
-    assert built_app.get("/app/").status_code == 401
-    assert built_app.get("/app/assets/index-abc123.js").status_code == 401
+    assert built_app.get("/").status_code == 401
+    assert built_app.get("/assets/index-abc123.js").status_code == 401
 
 
 def test_app_not_built_says_how_to_build_it(api, tmp_path, monkeypatch):
     import web.app
     monkeypatch.setattr(web.app, "FRONTEND_DIST", tmp_path / "nothing")
-    response = app_get(api[0], "/app/")
+    response = app_get(api[0], "/")
     assert response.status_code == 503 and "npm run build" in response.text
+
+
+# --------------------------------------------------------------------------- #
+# the control page's status, filled in
+# --------------------------------------------------------------------------- #
+class BusyManager(FakeManager):
+    """A task runner in the middle of a task, as the control page sees it."""
+
+    def snapshot(self):
+        return ({"name": "update", "status": "running", "started_at": "2026-12-10T10:00:00+02:00",
+                 "finished_at": None, "error": None, "exit_code": None, "challenge_url": None,
+                 "sites": {"autoplius": {"state": "blocked", "problem": "HTTP 429", "clean": 0,
+                                         "problem_at": "2026-12-10T10:01:00+02:00",
+                                         "last": "HTTP 429", "at": "2026-12-10T10:01:00+02:00"}}},
+                ["▶ step 1 of 3: scrape.py\n", "[autoplius] HTTP 429\n"])
+
+
+def test_admin_status_with_a_task_and_a_watcher(api, monkeypatch):
+    from collectors.watch import ensure_tables
+    client, db, managers = api
+    managers["jobs"] = BusyManager()
+    client.app.state.managers = managers
+    monkeypatch.setattr(admin, "enabled_sites", lambda: [admin.SITES["autoplius"]])
+    con = sqlite3.connect(db)
+    try:
+        ensure_tables(con)
+        con.execute("INSERT INTO watch_scans (source, started_at, finished_at, status, pages, seen,"
+                    " new, reached_known, hit_cap) VALUES ('autoplius', '2026-12-10T09:58:00+00:00',"
+                    " '2026-12-10T09:58:30+00:00', 'ok', 2, 40, 3, 1, 0)")
+        con.execute("INSERT INTO new_deals (source, id, found_at, make, model, title, year,"
+                    " mileage_km, price, lo, mid, verdict, link) VALUES ('autoplius', '77',"
+                    " '2026-12-10T09:58:20+00:00', 'bmw', '320', 'BMW 320d', 2015, 150000,"
+                    " 7000, 9000, 10500, 'deal', 'https://example.com/77')")
+        con.commit()
+    finally:
+        con.close()
+    status = get(client, "/admin/status").json()
+    assert status["task"]["sites"]["autoplius"]["state"] == "blocked"
+    assert status["logs"][-1] == "[autoplius] HTTP 429\n"
+    watcher = status["database"]["watcher"]
+    assert watcher["sites"]["autoplius"]["last"]["new"] == 3
+    assert watcher["deals"][0]["title"] == "BMW 320d" and watcher["deals"][0]["source"] == "autoplius"
+
+
+def test_watchlist_round_trip(api):
+    client, db, _ = api
+    build(db)
+    state = get(client, "/admin/watchlist").json()
+    assert state["watchlist"]["makes"] == [] and "telegram" in state
+    saved = send(client, "PUT", "/admin/watchlist", {"makes": "bmw", "price_max": 9000})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["watchlist"]["makes"] == ["bmw"] and saved.json()["watchlist"]["price_max"] == 9000
+    assert send(client, "PUT", "/admin/watchlist", {"min_discount": 95}).status_code == 422

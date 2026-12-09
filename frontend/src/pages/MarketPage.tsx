@@ -1,8 +1,53 @@
-// The market at a glance: the report's own figures. Charts (price by year,
-// price drops) come with the deals explorer.
-import { useOverview } from '../api/queries'
+// The market at a glance: the report's figures, asking prices by model year
+// for any make and model, and the biggest price cuts.
+import { useState } from 'react'
+import { useCars, useFacets, useMe, useOverview, usePriceByYear } from '../api/queries'
+import CarList from '../components/CarList'
+import PriceByYearChart from '../components/charts/PriceByYearChart'
 import { eur, int } from '../format'
 import usePageTitle from '../usePageTitle'
+
+function PriceByYear() {
+  const facets = useFacets()
+  const [make, setMake] = useState('')
+  const [model, setModel] = useState('')
+  const years = usePriceByYear(make || null, model || null)
+  const models = facets.data?.makes.find((m) => m.make === make)?.models ?? []
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Asking price by model year</h2>
+        <div className="inline-fields">
+          <select aria-label="Make" value={make} onChange={(e) => { setMake(e.target.value); setModel('') }}>
+            <option value="">All makes</option>
+            {facets.data?.makes.map((m) => <option key={m.make} value={m.make}>{m.make}</option>)}
+          </select>
+          <select aria-label="Model" value={model} disabled={!make} onChange={(e) => setModel(e.target.value)}>
+            <option value="">{make ? 'All models' : 'Model'}</option>
+            {models.map((m) => <option key={m.model} value={m.model}>{m.model}</option>)}
+          </select>
+        </div>
+      </div>
+      <p className="muted">Cars still listed with no problems found; years with fewer than 3 cars are left out.</p>
+      {years.isError && <p className="error">{years.error.message}</p>}
+      {years.data && (years.data.length > 1
+        ? <PriceByYearChart points={years.data} />
+        : <p className="notice">Too few cars to draw this.</p>)}
+    </section>
+  )
+}
+
+function PriceCuts() {
+  const isAdmin = useMe().data?.role === 'admin'
+  const cuts = useCars({ sort: 'drop_desc', verdict: [], page_size: 10, include_stale: false })
+  if (!cuts.data?.items.length) return null
+  return (
+    <section>
+      <h2>Biggest price cuts (still listed)</h2>
+      <CarList cars={cuts.data.items} showLabels={isAdmin} />
+    </section>
+  )
+}
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -52,6 +97,9 @@ export default function MarketPage() {
           </p>
         </section>
       )}
+
+      <PriceByYear />
+      <PriceCuts />
 
       <section className="card">
         <h2>Verdicts</h2>
