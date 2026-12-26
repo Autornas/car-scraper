@@ -29,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 from settings import SETTINGS, project_path
+from update_run import ALREADY_RUNNING
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -45,6 +46,9 @@ def main():
                                cwd=SCRIPTS.parent, stdout=log, stderr=subprocess.STDOUT,
                                env=env)
         log.write(f"=== {datetime.now():%H:%M:%S} exit code {code} ===\n")
+    if code == ALREADY_RUNNING:
+        print(f"Nightly refresh skipped: another update is running. Log: {log_path}")
+        return 0
     print(f"Nightly refresh {'finished' if code == 0 else 'had failures'}. Log: {log_path}")
     return 1 if code else 0
 

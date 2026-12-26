@@ -2226,6 +2226,18 @@
             "type": "integer",
             "title": "Listings"
           },
+          "gone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gone",
+            "description": "of those, no longer on their site; kept for their last price"
+          },
           "models_done": {
             "anyOf": [
               {
@@ -2339,6 +2351,7 @@
         "type": "object",
         "required": [
           "listings",
+          "gone",
           "models_done",
           "models_total",
           "watcher",
@@ -3489,6 +3502,12 @@
             },
             "type": "object",
             "title": "Sites"
+          },
+          "outside": {
+            "type": "boolean",
+            "title": "Outside",
+            "description": "started elsewhere, e.g. by the nightly task",
+            "default": false
           }
         },
         "type": "object",

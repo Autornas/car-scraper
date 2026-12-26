@@ -25,3 +25,5 @@ reports/
 
 config.local.toml
 data/update.lock
+data/update.json
+data/update.stop

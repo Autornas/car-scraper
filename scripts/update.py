@@ -22,7 +22,8 @@ being refused doesn't stop the other, and the report is rebuilt either way.
     python scripts/update.py --site autoplius
 
 The dashboard's "Update database" button runs this; nightly.py runs it with
---nightly.
+--nightly. Whoever starts it, the dashboard shows its output and can stop it
+(see update_run.py). While one runs, a second leaves at once with exit code 3.
 """
 
 import argparse
@@ -37,19 +38,27 @@ from pathlib import Path
 from collectors import enabled_sites, get_site
 from collectors.store import CANONICAL_SOURCE
 from settings import SETTINGS, project_path
+from update_run import ALREADY_RUNNING, Run, only_one
 
 SCRIPTS = Path(__file__).resolve().parent
-CANDIDATES = project_path(SETTINGS["paths"]["data_dir"]) / "candidates.txt"
-LOCK_PATH = project_path(SETTINGS["paths"]["data_dir"]) / "update.lock"
+DATA_DIR = project_path(SETTINGS["paths"]["data_dir"])
+CANDIDATES = DATA_DIR / "candidates.txt"
+LOCK_WAIT = 2.0          # seconds; the dashboard's "is one running?" check holds it briefly
 
 _print_lock = threading.Lock()
 _children = []
 _stopping = threading.Event()
+_run = None              # this run's update_run.Run, once it holds the lock
 
 
 def say(text):
     with _print_lock:
         print(text, flush=True)
+        if _run is not None:
+            try:
+                _run.write(text)
+            except OSError:      # a full disk must not end the update
+                pass
 
 
 def spawn(script, *args):
@@ -109,26 +118,6 @@ def catalogue_missing(db_path):
         connection.close()
 
 
-def only_one(lock_path):
-    """Hold a lock for as long as this run lives, or return None if another
-    update (the nightly one, or the dashboard's) already holds it. Two at once
-    would double the requests each site gets and earn a rate limit."""
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = open(lock_path, "a+")
-    try:
-        if os.name == "nt":
-            import msvcrt
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        handle.close()
-        return None
-    return handle
-
-
 def stop_children(*_):
     _stopping.set()
     for process in _children:
@@ -139,7 +128,18 @@ def stop_children(*_):
                 pass
 
 
+def watch_for_stop(run, done):
+    """Stop when the dashboard asks for it. Keeps at it until the run is over:
+    a child may have been starting just as the others were stopped."""
+    while not done.wait(1.0):
+        if run.stop_requested():
+            if not _stopping.is_set():
+                say("Stop requested from the dashboard.")
+            stop_children()
+
+
 def main():
+    global _run
     ap = argparse.ArgumentParser(description="Scrape every site, check candidates, "
                                              "rebuild the report.")
     ap.add_argument("--site", action="append", default=None,
@@ -151,6 +151,8 @@ def main():
                     help="ad pages to read per site (default: report.candidates, "
                          "or report.nightly_reads with --nightly; 0 = none)")
     args = ap.parse_args()
+    _stopping.clear()
+    _children.clear()
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")
@@ -166,11 +168,29 @@ def main():
     sites = [get_site(s) for s in args.site] if args.site else enabled_sites()
     if not sites:
         sys.exit("No site is enabled in config.toml.")
-    lock = only_one(LOCK_PATH)
+    lock = only_one(DATA_DIR / "update.lock", LOCK_WAIT)
     if lock is None:
         say("Another update is already running (the nightly one, or one started from the "
             "dashboard). Not starting a second.")
-        return 0
+        return ALREADY_RUNNING
+    code, done = 1, threading.Event()
+    # these names are the dashboard's task names (web/admin.py TASKS)
+    _run = run = Run(DATA_DIR, "nightly update" if args.nightly
+                     else "full re-scrape" if args.force else "update")
+    threading.Thread(target=watch_for_stop, args=(run, done), daemon=True).start()
+    try:
+        code = run_update(args, sites)
+    finally:
+        done.set()
+        with _print_lock:
+            _run = None
+        run.finish(code, _stopping.is_set())
+        lock.close()
+    return code
+
+
+def run_update(args, sites):
+    """The four steps. Returns the exit code."""
     names = " and ".join(site.SOURCE for site in sites)
     report = SETTINGS["report"]
     reads = args.reads if args.reads is not None else (

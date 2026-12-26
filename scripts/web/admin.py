@@ -13,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from collections import deque
 from datetime import datetime, timezone
@@ -25,6 +26,7 @@ from collectors.store import Store
 from collectors.watch import ensure_tables as ensure_watch_tables
 from collectors.watch import health as watcher_health
 
+import update_run
 from settings import SETTINGS, project_path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -244,8 +246,9 @@ class JobManager:
         self.challenge_url = None
         self.challenge_opened = False
         self.sites = {}
+        self.outside = None          # see UpdateRunner
 
-    def _track_site(self, text):
+    def _track_site(self, text, at=None):
         """Keep, per site, whether it is answering: {"state": "ok" | "blocked",
         "problem": the line that said no, "problem_at", "last", "at"}. Two sites
         run side by side, so "HTTP 403" has to be pinned on the one that got it."""
@@ -253,7 +256,7 @@ class JobManager:
         if not match or match.group(1) not in SITES or not match.group(2).strip():
             return
         line = match.group(2).strip()[:300]
-        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        now = at or datetime.now().astimezone().isoformat(timespec="seconds")
         info = self.sites.setdefault(match.group(1), {
             "state": "ok", "problem": None, "problem_at": None, "clean": 0})
         info["last"], info["at"] = line, now
@@ -264,10 +267,11 @@ class JobManager:
             if WORKING_RE.search(line) or info["clean"] >= CLEAR_AFTER:
                 info["state"] = "ok"
 
-    def append_log(self, text):
+    def append_log(self, text, at=None):
+        """`at`: when the line was printed, if that isn't now."""
         with self.lock:
             self.logs.append(text)
-            self._track_site(text)
+            self._track_site(text, at)
             lowered = text.lower()
             if self.error is None and any(marker in lowered for marker in (
                 "traceback (most recent call last)",
@@ -325,6 +329,7 @@ class JobManager:
             if self.process is not None and self.process.poll() is None:
                 return False, f"{self.name} is already running. Stop it before starting another task."
             self.logs.clear()
+            self.outside = None
             self.name = name
             self.status = "starting"
             self.started_at = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -408,7 +413,7 @@ class JobManager:
     def snapshot(self):
         with self.lock:
             task = None
-            if self.process is not None:
+            if self.process is not None or self.outside is not None:
                 task = {
                     "name": self.name,
                     "status": self.status,
@@ -418,12 +423,115 @@ class JobManager:
                     "exit_code": self.exit_code,
                     "challenge_url": self.challenge_url,
                     "sites": {name: dict(info) for name, info in self.sites.items()},
+                    "outside": self.outside is not None,
                 }
             return task, list(self.logs)
 
 
+class UpdateRunner(JobManager):
+    """The runner behind the control page's tasks. An update started somewhere
+    else (the nightly task, a terminal, a dashboard that has since restarted)
+    is shown as if it were this runner's own: its output, its progress, Stop.
+    `outside` is that run's id; see update_run.py for how it is found."""
+
+    STOP_WAIT = 15           # seconds Stop waits for an outside update to end
+
+    def __init__(self, folder=None):
+        super().__init__()
+        self.folder = Path(folder or DATA_DIR)
+        self.follow_lock = threading.Lock()
+        self.offset = 0
+
+    def _own_running(self):
+        return self.process is not None and self.process.poll() is None
+
+    def _outside_running(self):
+        return self.outside is not None and self.finished_at is None
+
+    def follow(self):
+        """Pick up an update started elsewhere, or what it did since last time."""
+        with self.follow_lock:
+            if self._own_running():
+                return
+            if self.outside is not None and self.finished_at is not None:
+                following = None
+            else:
+                following = self.outside
+            run = update_run.read_state(self.folder)
+            if run is None:
+                return
+            running = run["finished_at"] is None and update_run.is_locked(self.folder)
+            if run["id"] != following:
+                if following is not None:
+                    self._outside_ended({})      # it was killed and another has started
+                if not running:
+                    return
+                with self.lock:
+                    self.logs.clear()
+                    self.process = None
+                    self.outside, self.offset = run["id"], 0
+                    self.name, self.status = run["name"], "running"
+                    self.started_at, self.finished_at = run["started_at"], None
+                    self.error = self.exit_code = self.challenge_url = None
+                    self.stop_requested = self.challenge_opened = False
+                    self.sites = {}
+            lines, self.offset = update_run.read_log(self.folder, self.offset)
+            for at, text in lines:
+                self.append_log(text + "\n", at)
+            if not running:
+                # it may have ended between reading its state and the lock
+                self._outside_ended(update_run.read_state(self.folder) or run)
+
+    def _outside_ended(self, run):
+        with self.lock:
+            self.exit_code = run.get("exit_code")
+            self.finished_at = run.get("finished_at") or update_run.now()
+            if run.get("stopped") or self.stop_requested:
+                self.status = "stopped"
+            elif self.exit_code == 0:
+                self.status = "completed"
+            else:
+                self.status = "failed"
+                if self.exit_code is None:
+                    self.error = "It ended without finishing (killed, or the PC was shut down)."
+
+    def start(self, action):
+        self.follow()
+        if self._outside_running():
+            since = datetime.fromisoformat(self.started_at).strftime("%H:%M")
+            return False, (f"The {self.name} is already running (since {since}), so nothing new "
+                           "was started. Its output is shown here; stop it first if you want "
+                           "to start another task.")
+        if action in ("update", "rescrape_all") and not self._own_running() \
+                and update_run.is_locked(self.folder):
+            return False, ("Another update is already running, but this page can't show it (it "
+                           "began just now, or before the dashboard was updated). Try again "
+                           "when it is done; the nightly one can be ended in Task Scheduler.")
+        return super().start(action)
+
+    def stop(self):
+        self.follow()
+        if not self._outside_running():
+            return super().stop()
+        name, run_id = self.name, self.outside
+        with self.lock:
+            self.stop_requested = True
+        update_run.request_stop(self.folder, run_id)
+        end = time.monotonic() + self.STOP_WAIT
+        while time.monotonic() < end:
+            time.sleep(0.2)
+            self.follow()
+            if self.outside != run_id or not self._outside_running():
+                return True, f"Stopped {name}."
+        return True, f"Asked the {name} to stop; it hasn't ended yet."
+
+    def snapshot(self):
+        self.follow()
+        return super().snapshot()
+
+
 def database_summary():
-    result = {"listings": 0, "models_done": 0, "models_total": 0,
+    result = {"listings": 0, "gone": None, "models_done": 0, "models_total": 0,
               "watcher": None, "last_scraped": None,
               "damaged": None, "damage_checked": None, "power_known": None,
               "descriptions": None, "candidates": None, "report_built": None}
@@ -445,6 +553,9 @@ def database_summary():
                 "SELECT COUNT(*) FROM listings"
             ).fetchone()[0]
             columns = {row[1] for row in connection.execute("PRAGMA table_info(listings)")}
+            if "removed_at" in columns:       # left the site; kept for their last price
+                result["gone"] = connection.execute(
+                    "SELECT COUNT(removed_at) FROM listings").fetchone()[0]
             if {"damaged", "power_kw", "description_checked_at"} <= columns:
                 (result["damaged"], result["damage_checked"], result["power_known"],
                  result["descriptions"]) = connection.execute(

@@ -3,6 +3,7 @@
 import sys
 
 import update
+import update_run
 
 FAKE_SCRAPE = '''import sys
 site = sys.argv[sys.argv.index("--site") + 1]
@@ -20,7 +21,8 @@ def run(tmp_path, monkeypatch, capsys, *argv):
     monkeypatch.setattr(update, "SCRIPTS", tmp_path)
     monkeypatch.setattr(update, "CANDIDATES", candidates)
     monkeypatch.setattr(update, "catalogue_missing", lambda path: False)
-    monkeypatch.setattr(update, "LOCK_PATH", tmp_path / "update.lock")
+    monkeypatch.setattr(update, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(update, "LOCK_WAIT", 0)
     monkeypatch.setattr(sys, "argv", ["update.py", "--site", "autoplius", "--site", "autogidas",
                                       *argv])
     code = update.main()
@@ -59,6 +61,17 @@ def test_only_one_update_at_a_time(tmp_path, monkeypatch, capsys):
     assert update.only_one(tmp_path / "update.lock") is None        # the nightly one, say
     # main() says so and leaves without scraping anything
     code, lines = run(tmp_path, monkeypatch, capsys)
-    assert code == 0 and len(lines) == 1 and "already running" in lines[0]
+    # (not exit code 0: the dashboard would call that "Completed successfully")
+    assert code == update.ALREADY_RUNNING != 0 and len(lines) == 1 and "already running" in lines[0]
     held.close()
     assert update.only_one(tmp_path / "update.lock") is not None    # free again
+
+
+def test_a_run_leaves_its_state_and_output_for_the_dashboard(tmp_path, monkeypatch, capsys):
+    code, lines = run(tmp_path, monkeypatch, capsys, "--nightly", "--reads", "0")
+    state = update_run.read_state(tmp_path)
+    assert state["name"] == "nightly update" and state["exit_code"] == code == 1
+    assert state["finished_at"] and not state["stopped"]
+    logged, _ = update_run.read_log(tmp_path, 0)
+    assert [text for _, text in logged if text] == [line for line in lines if line]
+    assert not update_run.is_locked(tmp_path)

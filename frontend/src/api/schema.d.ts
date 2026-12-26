@@ -598,6 +598,11 @@ export interface components {
         DatabaseSummary: {
             /** Listings */
             listings: number;
+            /**
+             * Gone
+             * @description of those, no longer on their site; kept for their last price
+             */
+            gone: number | null;
             /** Models Done */
             models_done: number | null;
             /** Models Total */
@@ -954,6 +959,12 @@ export interface components {
             sites: {
                 [key: string]: components["schemas"]["SiteOutput"];
             };
+            /**
+             * Outside
+             * @description started elsewhere, e.g. by the nightly task
+             * @default false
+             */
+            outside: boolean;
         };
         /** ValidationError */
         ValidationError: {

@@ -433,7 +433,11 @@ The admin pages:
     whether that site is answering or what the problem was ("HTTP 403 — a
     Cloudflare browser challenge", "rate limit: too many requests").
 
-  Only one task runs at a time; the top of the page says what is running.
+  Only one task runs at a time; the top of the page says what is running. That
+  includes an update the page didn't start, such as the nightly one: it is
+  shown with its live output and a **Stop** button, and starting another task
+  meanwhile is refused with the reason (`scripts/update_run.py`; the run's
+  output is also in `data/logs/update.log`).
 - **Labelling** (`/admin/labels`): the unlabelled candidates furthest under
   their usual price, one at a time, with the ad's text and price range. D
   real deal, X damaged, F fake price, S skip. Below it, how often your labels
