@@ -55,7 +55,7 @@ npm run build</code>, then reload this page.</body>"""
 def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watcher=False,
                start_backups=False):
     auth = authenticator or Authenticator(settings["web"])
-    managers = managers or {"jobs": admin.JobManager(), "watcher": admin.JobManager()}
+    managers = managers or {"jobs": admin.UpdateRunner(), "watcher": admin.JobManager()}
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -70,7 +70,8 @@ def create_app(settings=SETTINGS, authenticator=None, managers=None, start_watch
         stop_backups.set()
         for manager in managers.values():           # never leave a scraper running
             task, _ = manager.snapshot()
-            if task and task["status"] == "running":
+            # (an update started elsewhere, like the nightly one, isn't ours to stop)
+            if task and task["status"] == "running" and not task.get("outside"):
                 manager.stop()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

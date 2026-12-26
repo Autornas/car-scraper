@@ -313,6 +313,7 @@ class TaskState(BaseModel):
     exit_code: int | None
     challenge_url: str | None = Field(description="a page a site refused, opened for you")
     sites: dict[str, SiteOutput]
+    outside: bool = Field(False, description="started elsewhere, e.g. by the nightly task")
 
 
 class WatchScan(BaseModel):
@@ -369,6 +370,7 @@ class WatcherSummary(BaseModel):
 
 class DatabaseSummary(BaseModel):
     listings: int
+    gone: int | None = Field(description="of those, no longer on their site; kept for their last price")
     models_done: int | None
     models_total: int | None
     watcher: WatcherSummary | None

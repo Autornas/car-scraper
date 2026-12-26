@@ -18,7 +18,7 @@ const TASKS: { action: JobTask; name: string; title: string; text: string; confi
   { action: 'update', name: 'update', title: 'Update database', main: true,
     text: 'Everything in one go: scrapes what is due on both sites at the same time, flags damaged cars, reads the best candidates\' ads and rebuilds the report. Stop any time; the next run resumes.' },
   { action: 'rescrape_all', name: 'full re-scrape', title: 'Full re-scrape',
-    text: 'The same update, but every model again regardless of age. Several hours.',
+    text: 'The same update, but every model again regardless of age. Several hours. Cars no longer on the sites leave the lists, but their last price still counts in the medians.',
     confirm: 'Re-scrape every model? This takes several hours.' },
   { action: 'build_report', name: 'report build', title: 'Rebuild report only',
     text: 'Refits the price model and refreshes the deal list without scraping. About a minute.' },
@@ -68,7 +68,7 @@ function DatabaseCard({ status }: { status: Status }) {
     <section className="card flush">
       <h2 className="card-title">Database</h2>
       <div className="cstats">
-        <Stat value={int(db.listings)} label="listings" />
+        <Stat value={int(db.listings)} label={db.gone ? `listings · ${int(db.gone)} no longer for sale` : 'listings'} />
         <Stat value={`${int(db.models_done)} / ${int(db.models_total)}`} label="models scraped" />
         <Stat value={ago(db.last_scraped)} label="last model scraped" />
         <Stat value={db.damaged == null ? '—' : int(db.damaged)}
@@ -114,6 +114,15 @@ function TasksCard({ status }: { status: Status }) {
           {watching ? 'Stop' : 'Start'}
         </button>
       </div>
+      {running && !TASKS.some((t) => t.name === task.name) && (
+        <div className="task running">
+          <div className="task-text">
+            <b>{task.name[0].toUpperCase() + task.name.slice(1)}</b>
+            <p className="muted small">Started by itself {ago(task.started_at)}. It re-scrapes every model with ads and rebuilds the report, so there is no need for another update now.</p>
+          </div>
+          <button type="button" disabled={busy} className="danger" onClick={() => stop.mutate('jobs')}>Stop</button>
+        </div>
+      )}
       {TASKS.map((t) => {
         const mine = running && task?.name === t.name
         return (
